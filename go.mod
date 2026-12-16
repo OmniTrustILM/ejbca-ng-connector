@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/OmniTrustILM/go-sdk v1.1.1-0.20261214145135-4399a93996fb
 	github.com/google/uuid v1.6.0
-	github.com/moby/moby/api v1.56.1
+	github.com/moby/moby/api v1.57.1
 	github.com/pavlo-v-chernykh/keystore-go/v4 v4.6.0
 	github.com/stretchr/testify v1.12.1
 	github.com/testcontainers/testcontainers-go v0.45.0
