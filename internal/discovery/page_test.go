@@ -694,7 +694,7 @@ func TestPager_SeenOverflow(t *testing.T) {
 	}
 	p, _ := searchServer(t, rowsAt(at...))
 	p.cfg.SearchPageSize = 2 * maxSeen
-	p.cfg.HTTPTimeout = time.Minute // reading this many rows is slow under the race detector
+	p.readBudget = time.Minute // reading this many rows is slow under the race detector
 
 	_, err := p.Results(context.Background(), drainRequest(t, fullRun(testScope(t)), bounds{items: 2 * maxSeen, bytes: maxPageBytes}))
 	se := requireProblem(t, err, http.StatusUnprocessableEntity, "VALIDATION_FAILED")
