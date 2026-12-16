@@ -78,7 +78,7 @@ Create an authority in ILM against this connector and fill in:
 |---|---|
 | EJBCA URL | Address of the EJBCA instance: `https://`, host and optional port, without a path. |
 | Client key store | Secret of type key store (PKCS#12 or JKS) holding the client certificate and key the connector presents to EJBCA. |
-| Trusted certificates | Optional. Certificates from the ILM inventory trusted for the EJBCA TLS server, in addition to the system trust and `TRUSTED_CERTIFICATES`. |
+| Trusted certificates | Optional. Root and intermediate CA certificates from the ILM inventory, trusted for the EJBCA TLS server, in addition to the system trust and `TRUSTED_CERTIFICATES`. |
 
 When the authority is saved, ILM checks the connection: the connector reaches EJBCA with the client
 certificate, reads its version, and checks that EJBCA authorizes the certificate and that its role
