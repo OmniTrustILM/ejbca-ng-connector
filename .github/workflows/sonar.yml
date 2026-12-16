@@ -183,7 +183,7 @@ jobs:
           # cannot be overridden by PR-controlled files.
           args: >
             -Dsonar.host.url=https://sonarcloud.io
-            -Dsonar.projectKey=OmniTrustILM_ejbca-ng-connector
+            -Dsonar.projectKey=ilm_ejbca-ng-connector
             -Dsonar.organization=ilm
             -Dsonar.qualitygate.wait=true
             -Dsonar.scm.revision=${{ env.HEAD_SHA }}

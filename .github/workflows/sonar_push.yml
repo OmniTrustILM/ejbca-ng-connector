@@ -51,6 +51,6 @@ jobs:
         with:
           args: >
             -Dsonar.host.url=https://sonarcloud.io
-            -Dsonar.projectKey=OmniTrustILM_ejbca-ng-connector
+            -Dsonar.projectKey=ilm_ejbca-ng-connector
             -Dsonar.organization=ilm
             -Dsonar.qualitygate.wait=true
