@@ -160,29 +160,30 @@ func (p *pager) read(ctx context.Context) error {
 		}
 	}
 	if len(rows) == 0 {
-		total, err := p.client.CountCertificates(ctx, q)
-		if err != nil {
-			return err
-		}
-		if total > int64(p.cp.Page-1)*int64(p.cp.Size) {
-			p.nextPage(0)
-		} else {
-			p.cp.Done = true
-		}
-		return nil
+		return p.emptyPage(ctx, q)
 	}
-	firstNew := slices.IndexFunc(rows, func(c rest.Certificate) bool { return !p.old(c) })
-	end := len(rows)
-	if len(rows) == p.cp.Size {
-		group := groupStart(rows)
-		switch {
-		case firstNew < group:
-			end = group
-		case group < len(rows)-1:
-			p.log.WarnContext(ctx, "certificates sharing one update time span EJBCA pages; "+
-				"EJBCA may order them differently from page to page", "update_time", rows[group].UpdateTime)
-		}
+	return p.takePage(ctx, rows)
+}
+
+// emptyPage goes past an empty page, or ends the run when q holds no row past
+// it.
+func (p *pager) emptyPage(ctx context.Context, q rest.SearchQuery) error {
+	total, err := p.client.CountCertificates(ctx, q)
+	if err != nil {
+		return err
 	}
+	if total > int64(p.cp.Page-1)*int64(p.cp.Size) {
+		p.nextPage(0)
+	} else {
+		p.cp.Done = true
+	}
+	return nil
+}
+
+// takePage takes the new rows of a page, one update-time group at a time, and moves
+// the checkpoint to the next read.
+func (p *pager) takePage(ctx context.Context, rows []rest.Certificate) error {
+	end := p.takeable(ctx, rows)
 	second := p.cp.Cursor / 1000
 	cut, first := false, true
 	for i := 0; i < end && !cut; {
@@ -192,6 +193,7 @@ func (p *pager) read(ctx context.Context) error {
 		}
 		group := rows[i:j]
 		hasNew := slices.ContainsFunc(group, func(c rest.Certificate) bool { return !p.old(c) })
+		var err error
 		if cut, err = p.takeGroup(ctx, group, first && hasNew); err != nil {
 			return err
 		}
@@ -208,6 +210,24 @@ func (p *pager) read(ctx context.Context) error {
 		p.nextPage(len(rows))
 	}
 	return nil
+}
+
+// takeable returns how many of rows can be taken: all but the last update-time
+// group of a full page that holds an earlier new row.
+func (p *pager) takeable(ctx context.Context, rows []rest.Certificate) int {
+	if len(rows) != p.cp.Size {
+		return len(rows)
+	}
+	firstNew := slices.IndexFunc(rows, func(c rest.Certificate) bool { return !p.old(c) })
+	group := groupStart(rows)
+	if firstNew < group {
+		return group
+	}
+	if group < len(rows)-1 {
+		p.log.WarnContext(ctx, "certificates sharing one update time span EJBCA pages; "+
+			"EJBCA may order them differently from page to page", "update_time", rows[group].UpdateTime)
+	}
+	return len(rows)
 }
 
 // learnClamp keeps the page size EJBCA served when a first page held fewer

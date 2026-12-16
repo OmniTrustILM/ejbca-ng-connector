@@ -65,51 +65,20 @@ func (c check) kind(san bool, fields []Field, entries []request.Entry) []string 
 	return failed
 }
 
-// code matches values to fields like EndEntityProfile checkIfFieldsMatch:
-// copy fields to the CN first, then fields that are required and fixed,
-// required, fixed, and the rest. A value left over names the next field that
-// refused it or, past the profile's fields, the instance it would need. A
-// required field left over is missing unless EJBCA fills it.
+// code matches values to fields and reports what is left over. A value left
+// over names the next field that refused it or, past the profile's fields, the
+// instance it would need. A required field left over is missing unless EJBCA
+// fills it.
 func (c check) code(san bool, code string, fields []Field, values []string) []string {
-	matched := make([]bool, len(fields))
-	used := make([]bool, len(values))
-	match := func(i int, accept func(v string) bool) {
-		for j, v := range values {
-			if !used[j] && accept(v) {
-				matched[i], used[j] = true, true
-				return
-			}
-		}
-	}
-	for i, f := range fields {
-		if f.Copy && c.cn != "" {
-			match(i, func(v string) bool { return strings.TrimSpace(v) == copiedValue(f, c.cn) })
-		}
-	}
-	for _, rank := range []int{3, 2, 1, 0} {
-		for i, f := range fields {
-			if !matched[i] && fieldRank(f) == rank {
-				match(i, func(v string) bool { return accepts(f, v) })
-			}
-		}
-	}
+	matched, unused := c.match(fields, values)
 	var refused []string
 	for i, f := range fields {
 		if !matched[i] {
 			refused = append(refused, name(san, code, f.Instance))
 		}
 	}
-	var failed []string
-	extra := len(fields)
-	for j := range values {
-		if used[j] {
-			continue
-		}
-		if len(refused) > 0 {
-			failed, refused = append(failed, refused[0]), refused[1:]
-			continue
-		}
-		extra++
+	failed := refused[:min(unused, len(refused)):min(unused, len(refused))]
+	for extra := len(fields) + 1; len(failed) < unused; extra++ {
 		failed = append(failed, name(san, code, extra))
 	}
 	for i, f := range fields {
@@ -118,6 +87,33 @@ func (c check) code(san bool, code string, fields []Field, values []string) []st
 		}
 	}
 	return failed
+}
+
+// match matches values to fields like EndEntityProfile checkIfFieldsMatch:
+// copy fields to the CN first, then fields that are required and fixed,
+// required, fixed, and the rest. It returns which fields took a value and how
+// many values no field took.
+func (c check) match(fields []Field, values []string) (matched []bool, unused int) {
+	matched = make([]bool, len(fields))
+	left := slices.Clone(values)
+	take := func(i int, accept func(v string) bool) {
+		if j := slices.IndexFunc(left, accept); j >= 0 {
+			matched[i], left = true, slices.Delete(left, j, j+1)
+		}
+	}
+	for i, f := range fields {
+		if f.Copy && c.cn != "" {
+			take(i, func(v string) bool { return strings.TrimSpace(v) == copiedValue(f, c.cn) })
+		}
+	}
+	for _, rank := range []int{3, 2, 1, 0} {
+		for i, f := range fields {
+			if !matched[i] && fieldRank(f) == rank {
+				take(i, func(v string) bool { return accepts(f, v) })
+			}
+		}
+	}
+	return matched, len(left)
 }
 
 // fills reports whether EJBCA fills field f itself: a copy field from the CN

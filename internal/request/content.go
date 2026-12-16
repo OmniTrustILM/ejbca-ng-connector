@@ -13,6 +13,9 @@ import (
 // upnOID is the otherName type id of a Microsoft User Principal Name.
 const upnOID = "1.3.6.1.4.1.311.20.2.3"
 
+// notText ends the refusal of a value with characters its type cannot hold.
+const notText = " is not text"
+
 // sanCodes are the EJBCA codes of the general name types taken as they are.
 var sanCodes = map[mdl.GeneralNameType]string{
 	mdl.GENERALNAMETYPE_DNS:            "dNSName",
@@ -74,11 +77,11 @@ func contentSAN(n mdl.GeneralNameEntry, value string) (Entry, error) {
 	switch n.Type {
 	case mdl.GENERALNAMETYPE_DNS, mdl.GENERALNAMETYPE_EMAIL, mdl.GENERALNAMETYPE_URI:
 		if !printableASCII([]byte(value)) {
-			return Entry{}, Invalid(prefix + " is not text")
+			return Entry{}, Invalid(prefix + notText)
 		}
 	case mdl.GENERALNAMETYPE_DIRECTORY_NAME:
 		if !text(value) {
-			return Entry{}, Invalid(prefix + " is not text")
+			return Entry{}, Invalid(prefix + notText)
 		}
 		if strings.ContainsAny(value, `\"`) {
 			return Entry{}, Invalid(prefix + " contains a backslash or a double quote")
@@ -113,7 +116,7 @@ func otherName(n mdl.GeneralNameEntry, value, prefix string) (Entry, error) {
 	case n.ValueEncoding != nil && *n.ValueEncoding != mdl.EXTENSIONVALUEENCODING_UTF8_STRING:
 		return Entry{}, Invalid(prefix + " must be a UTF8String")
 	case !text(value):
-		return Entry{}, Invalid(prefix + " is not text")
+		return Entry{}, Invalid(prefix + notText)
 	}
 	return Entry{Type: "upn", Value: value}, nil
 }

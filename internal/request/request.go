@@ -457,28 +457,33 @@ func parseCRMF(der []byte, identity bool) (Identity, error) {
 	return id, err
 }
 
+var errMalformedCRMF = errors.New("malformed CRMF")
+
 func crmfIdentity(der []byte, identity bool) (Identity, error) {
-	errMalformed := fmt.Errorf("malformed CRMF")
 	messages, err := sequenceChildren(der)
 	if err != nil || len(messages) == 0 {
-		return Identity{}, errMalformed
+		return Identity{}, errMalformedCRMF
 	}
 	msg, err := rawSequenceChildren(messages[0])
 	if err != nil || len(msg) == 0 {
-		return Identity{}, errMalformed
+		return Identity{}, errMalformedCRMF
 	}
 	certReq, err := rawSequenceChildren(msg[0])
 	if err != nil || len(certReq) < 2 {
-		return Identity{}, errMalformed
+		return Identity{}, errMalformedCRMF
 	}
 	template, err := rawSequenceChildren(certReq[1])
 	if err != nil {
-		return Identity{}, errMalformed
+		return Identity{}, errMalformedCRMF
 	}
 	if !identity {
 		return Identity{}, nil
 	}
+	return templateIdentity(template)
+}
 
+// templateIdentity reads the subject and the extensions of a CertTemplate.
+func templateIdentity(template []asn1.RawValue) (Identity, error) {
 	var rdn pkix.RDNSequence
 	var exts []pkix.Extension
 	for _, f := range template {
@@ -488,11 +493,12 @@ func crmfIdentity(der []byte, identity bool) (Identity, error) {
 		switch f.Tag {
 		case templateSubject:
 			if rest, err := asn1.Unmarshal(f.Bytes, &rdn); err != nil || len(rest) > 0 {
-				return Identity{}, errMalformed
+				return Identity{}, errMalformedCRMF
 			}
 		case templateExtensions:
+			var err error
 			if exts, err = extensions(f.Bytes); err != nil {
-				return Identity{}, errMalformed
+				return Identity{}, errMalformedCRMF
 			}
 		}
 	}
