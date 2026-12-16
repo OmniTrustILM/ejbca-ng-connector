@@ -29,7 +29,10 @@ type Email struct {
 }
 
 // IssueAttributes returns the issue attribute definitions; the email address
-// only when the end entity profile uses one.
+// only when the end entity profile uses one. Its description says when the
+// profile requires it, but the attribute stays optional: ILM checks these
+// definitions on a renewal and after a registration too, where the end entity
+// already has its email address and no value is sent.
 func IssueAttributes(email *Email) []mdl.BaseAttributeDto {
 	extensionData := newData(uuidExtensionData, NameExtensionData,
 		"Values of custom certificate extensions the certificate profile takes from the end entity, "+
@@ -38,10 +41,14 @@ func IssueAttributes(email *Email) []mdl.BaseAttributeDto {
 	extensionData.Properties = dataProps("Extension data", false, nil)
 	var defs []mdl.BaseAttributeDto
 	if email != nil {
-		d := newData(uuidEmail, NameEmail, strings.TrimSpace("Email address of the EJBCA end entity, used for "+
-			"notifications and when the end entity profile asks for one. "+email.Domains), mdl.ATTRIBUTECONTENTTYPE_STRING)
-		d.Properties = dataProps("Email", email.Required, nil)
-		defs = append(defs, wrapData(d))
+		desc := "Email address of the EJBCA end entity, used for notifications and when the end entity profile asks for one."
+		if email.Required {
+			desc += " The end entity profile requires it for a new end entity."
+		}
+		if email.Domains != "" {
+			desc += " " + email.Domains
+		}
+		defs = append(defs, stringAttr(uuidEmail, NameEmail, "Email", desc, ""))
 	}
 	return append(defs, wrapData(extensionData))
 }

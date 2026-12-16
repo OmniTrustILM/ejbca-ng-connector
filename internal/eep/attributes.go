@@ -127,8 +127,8 @@ func DomainDescription(f Field) string {
 	return intro + strings.Join(domains, " or ") + "."
 }
 
-// EmailRequired reports whether a request must carry the end entity's email
-// address: the profile requires one and does not fill in its own.
+// EmailRequired reports whether a new end entity needs an email address from
+// the request: the profile requires one and does not fill in its own.
 func (p Profile) EmailRequired() bool {
 	if p.Email == nil || !p.Email.Required {
 		return false

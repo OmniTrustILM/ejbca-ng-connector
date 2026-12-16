@@ -129,6 +129,7 @@ func TestCertificateMeta(t *testing.T) {
 
 func TestIssueAttributes_RequiredEmail(t *testing.T) {
 	d := attr.IssueAttributes(&attr.Email{Required: true, Domains: "Must end with @a.example."})[0].BaseAttributeDtoV3.DataAttributeV3
-	assert.True(t, d.Properties.Required)
-	assert.True(t, strings.HasSuffix(d.GetDescription(), " Must end with @a.example."))
+	assert.False(t, d.Properties.Required, "ILM sends no value on a renewal")
+	assert.True(t, strings.HasSuffix(d.GetDescription(),
+		" The end entity profile requires it for a new end entity. Must end with @a.example."))
 }
