@@ -6,8 +6,7 @@ Facts the repository does not show by itself. Build, test and deployment steps a
 ## Tooling
 
 - golangci-lint and govulncheck must be built with the Go version in `go.mod`; binaries built with
-  an older Go cannot load this module. Lint the integration suite with `--build-tags integration`,
-  otherwise golangci-lint never sees `test/integration`.
+  an older Go cannot load this module.
 - The integration suite needs Docker and a local EJBCA CE image (`EJBCA_IMAGE`); it pulls nothing
   else and is not run in CI.
 
