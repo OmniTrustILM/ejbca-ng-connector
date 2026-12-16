@@ -198,9 +198,11 @@ func TestAuthorityAttributes_Schema(t *testing.T) {
 	assert.True(t, trust.Properties.MultiSelect)
 	require.NotNil(t, trust.Properties.Resource)
 	assert.Equal(t, mdl.ATTRIBUTERESOURCE_CERTIFICATES, *trust.Properties.Resource)
-	// Core refuses a RESOURCE attribute without a callback; an empty one offers every certificate.
 	require.NotNil(t, trust.AttributeCallback)
-	assert.Empty(t, trust.AttributeCallback.Mappings)
+	require.Len(t, trust.AttributeCallback.Mappings, 1)
+	m = trust.AttributeCallback.Mappings[0]
+	assert.Equal(t, "SUBJECT_TYPE.EQUALS", m.GetTo())
+	assert.Equal(t, []string{"rootCa", "intermediateCa"}, m.GetValue())
 }
 
 func TestParseAuthority_UnresolvedTrustIsSkippedAndLogged(t *testing.T) {

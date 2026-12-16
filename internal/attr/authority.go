@@ -85,27 +85,27 @@ func trustedCertificatesAttr() mdl.BaseAttributeDto {
 	d := newData(uuidTrustedCertificates, NameTrustedCertificates,
 		"Certificates to trust when connecting to EJBCA, in addition to the system trust store "+
 			"and the connector's configured trusted certificates. Leave empty when EJBCA's "+
-			"certificate chains to a root that is already trusted.",
+			"certificate chains to a root that is already trusted. The picker shows only root and "+
+			"intermediate CA certificates.",
 		mdl.ATTRIBUTECONTENTTYPE_RESOURCE)
 	resource := mdl.ATTRIBUTERESOURCE_CERTIFICATES
 	props := dataProps("Trusted certificates", false, &resource)
 	props.List = true
 	props.MultiSelect = true
 	d.Properties = props
-	// Core refuses a RESOURCE attribute without a callback: an empty filter-only
-	// one offers every certificate.
-	d.SetAttributeCallback(*mdl.NewAttributeCallback([]mdl.AttributeCallbackMapping{}))
+	// Core does not page the picker: without the filter it loads the whole inventory.
+	d.SetAttributeCallback(filterCallback("SUBJECT_TYPE", "rootCa", "intermediateCa"))
 	return wrapData(d)
 }
 
 // filterCallback builds a filter-only callback: the dotted "field.OPERATOR"
-// goes in the mapping's to field, the allowed value in value.
-func filterCallback(field, value string) mdl.AttributeCallback {
+// goes in the mapping's to field, the allowed values in value.
+func filterCallback(field string, values ...string) mdl.AttributeCallback {
 	mapping := mdl.NewAttributeCallbackMapping(
 		field+"."+filterEqualsOperator,
 		[]mdl.AttributeValueTarget{mdl.ATTRIBUTEVALUETARGET_FILTER},
 	)
-	mapping.SetValue([]string{value})
+	mapping.SetValue(values)
 	return *mdl.NewAttributeCallback([]mdl.AttributeCallbackMapping{*mapping})
 }
 
