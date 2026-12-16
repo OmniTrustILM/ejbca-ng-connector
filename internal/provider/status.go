@@ -28,7 +28,7 @@ const (
 	reasonUnknown       = "EJBCA no longer knows the approval request"
 	reasonEndEntityGone = "The end entity no longer exists"
 	reasonChanged       = "Another request changed the EJBCA end entity before this one was finished: submit the request again"
-	reasonAlreadyUsed   = "The EJBCA end entity was already used to issue a certificate, by this request or by a later one"
+	reasonAlreadyDone   = "EJBCA has already finished the enrollment of this end entity, for this request or a later one: check EJBCA for its certificate"
 	reasonStatus        = "The status of the EJBCA end entity no longer allows enrollment: check the end entity in EJBCA"
 	reasonNotIssued     = "EJBCA approved the request but could not issue the certificate"
 	reasonNotRegistered = "EJBCA approved the registration but did not create the end entity"
@@ -124,7 +124,7 @@ func finalizeFailure(err *rest.StatusError) string {
 	case rest.RefusalStatus:
 		return reasonStatus
 	case rest.RefusalFinalized:
-		return reasonAlreadyUsed
+		return reasonAlreadyDone
 	}
 	switch err.Status {
 	case http.StatusNotFound:

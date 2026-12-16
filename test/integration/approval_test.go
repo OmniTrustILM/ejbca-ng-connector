@@ -16,7 +16,7 @@ import (
 
 const (
 	reasonRejected    = "An EJBCA administrator rejected the approval request"
-	reasonAlreadyUsed = "The EJBCA end entity was already used to issue a certificate, by this request or by a later one"
+	reasonAlreadyDone = "EJBCA has already finished the enrollment of this end entity, for this request or a later one: check EJBCA for its certificate"
 	reasonChanged     = "Another request changed the EJBCA end entity before this one was finished: submit the request again"
 )
 
@@ -78,7 +78,7 @@ func TestApproval_IssueApproved(t *testing.T) {
 		t.Errorf("completed meta names end entity %q", got)
 	}
 	// The request is finalized: a repeated status cannot issue again.
-	requireStatus(t, f.status("issue", meta), mdl.CERTIFICATEOPERATIONSTATUSV3_FAILED, reasonAlreadyUsed)
+	requireStatus(t, f.status("issue", meta), mdl.CERTIFICATEOPERATIONSTATUSV3_FAILED, reasonAlreadyDone)
 }
 
 func TestApproval_IssueRejected(t *testing.T) {
@@ -107,14 +107,13 @@ func TestApproval_SecondRequestWhileWaiting(t *testing.T) {
 // get the certificate of the second, whichever is polled first.
 func TestApproval_LaterWriteRefusesFinalize(t *testing.T) {
 	e := st.ejbca
-	f := newCNFlow(t, e.CPApproval)
-	approved := func(cn, org string) []mdl.MetadataAttribute {
+	approved := func(t *testing.T, f *flow, cn, org string) []mdl.MetadataAttribute {
 		req := pkcs10(t, csr{subject: pkix.Name{CommonName: cn, Organization: []string{org}, Country: []string{"CZ"}}})
 		meta := f.issue(f.signRequest(req, mdl.CERTIFICATEREQUESTFORMAT_PKCS10), http.StatusAccepted).Meta
 		e.approve(t, approvalID(t, meta))
 		return meta
 	}
-	requireSecond := func(t *testing.T, meta []mdl.MetadataAttribute) {
+	requireSecond := func(t *testing.T, f *flow, meta []mdl.MetadataAttribute) {
 		done := f.status("issue", meta)
 		requireStatus(t, done, mdl.CERTIFICATEOPERATIONSTATUSV3_COMPLETED, "")
 		if got := certificate(t, done.CertificateData).Subject.Organization; !slices.Equal(got, []string{"Second"}) {
@@ -122,16 +121,16 @@ func TestApproval_LaterWriteRefusesFinalize(t *testing.T) {
 		}
 	}
 	t.Run("first polled first", func(t *testing.T) {
-		cn := unique("it-later")
-		first, second := approved(cn, "First"), approved(cn, "Second")
+		f, cn := newCNFlow(t, e.CPApproval), unique("it-later")
+		first, second := approved(t, f, cn, "First"), approved(t, f, cn, "Second")
 		requireStatus(t, f.status("issue", first), mdl.CERTIFICATEOPERATIONSTATUSV3_FAILED, reasonChanged)
-		requireSecond(t, second)
+		requireSecond(t, f, second)
 	})
 	t.Run("second finished first", func(t *testing.T) {
-		cn := unique("it-later")
-		first, second := approved(cn, "First"), approved(cn, "Second")
-		requireSecond(t, second)
-		requireStatus(t, f.status("issue", first), mdl.CERTIFICATEOPERATIONSTATUSV3_FAILED, reasonAlreadyUsed)
+		f, cn := newCNFlow(t, e.CPApproval), unique("it-later")
+		first, second := approved(t, f, cn, "First"), approved(t, f, cn, "Second")
+		requireSecond(t, f, second)
+		requireStatus(t, f.status("issue", first), mdl.CERTIFICATEOPERATIONSTATUSV3_FAILED, reasonAlreadyDone)
 	})
 }
 

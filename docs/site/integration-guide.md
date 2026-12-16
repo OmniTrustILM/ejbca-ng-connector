@@ -109,8 +109,8 @@ are not affected.
 
 Two identities with the same derived username share one end entity. A later request overwrites the
 stored subject, and an issue after a registration, or a renewal, without structured content then uses
-the later subject. Choose a username method that keeps identities apart: random or the hash of the
-subject DN, not a common name that several identities share.
+the later subject. Choose a username method that keeps identities apart: random, or the hash of the
+subject DN when no two identities share the whole subject DN.
 
 If the derived username belongs to an end entity under another end entity profile or CA, issuing is
 refused until the username method, prefix or postfix is changed.
@@ -269,9 +269,9 @@ status field, so the revocation status is only in the metadata of the certificat
   fails the same way when `EJBCA_ENROLLMENT_PASSWORD_KEY` was changed in the meantime.
 - **EJBCA returned an unexpected answer (502) to simultaneous requests for one end entity.** EJBCA
   could not save both changes. Retry the request.
-- **The EJBCA end entity was already used to issue a certificate.** The certificate was issued by this
-  request and its answer was lost, or by a later request for the same end entity. Look the end entity
-  up in EJBCA before submitting the request again.
+- **EJBCA has already finished the enrollment of this end entity.** Usually the certificate was issued
+  by this request and its answer was lost, or by a later request for the same end entity. Look the end
+  entity up in EJBCA before submitting the request again.
 - **The status of the EJBCA end entity no longer allows enrollment.** The status was changed after the
   approval, for example by an administrator. Check the end entity in EJBCA.
 - **The CA requires a unique subject DN, or unique public keys, and another end entity already holds

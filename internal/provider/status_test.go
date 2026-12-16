@@ -189,7 +189,7 @@ func TestIssueStatus_FinalizeRefused(t *testing.T) {
 			"Got request with status INITIALIZED (20). Status NEW, FAILED or INPROCESS required: ee-alice.",
 			"The status of the EJBCA end entity no longer allows enrollment: check the end entity in EJBCA"},
 		"later request already finished": {http.StatusBadRequest, "Enrollment with Id '4711' has already been finalized",
-			"The EJBCA end entity was already used to issue a certificate, by this request or by a later one"},
+			"EJBCA has already finished the enrollment of this end entity, for this request or a later one: check EJBCA for its certificate"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e, _ := statusEnv(t, tc.status, map[string]string{opFinalize: `{"error_code":403,"error_message":"` + tc.text + `"}`})
