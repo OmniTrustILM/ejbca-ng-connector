@@ -1,0 +1,14 @@
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <ns2:getAvailableCertificateProfilesResponse xmlns:ns2="http://ws.protocol.core.ejbca.org/">
+      <return>
+        <id>1</id>
+        <name>ENDUSER</name>
+      </return>
+      <return>
+        <id>9</id>
+        <name>SERVER</name>
+      </return>
+    </ns2:getAvailableCertificateProfilesResponse>
+  </soap:Body>
+</soap:Envelope>

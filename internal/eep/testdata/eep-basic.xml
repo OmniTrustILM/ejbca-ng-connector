@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<java version="17.0.13" class="java.beans.XMLDecoder">
+ <object class="java.util.LinkedHashMap">
+  <void method="put">
+   <string>version</string>
+   <float>20.0</float>
+  </void>
+  <void method="put">
+   <string>NUMBERARRAY</string>
+   <object class="java.util.ArrayList">
+    <void method="add">
+     <int>1</int>
+    </void>
+   </object>
+  </void>
+  <void method="put">
+   <string>SUBJECTDNFIELDORDER</string>
+   <object class="java.util.ArrayList">
+    <void method="add">
+     <int>50000</int>
+    </void>
+    <void method="add">
+     <int>120000</int>
+    </void>
+    <void method="add">
+     <int>160000</int>
+    </void>
+   </object>
+  </void>
+  <void method="put">
+   <string>SUBJECTALTNAMEFIELDORDER</string>
+   <object class="java.util.ArrayList">
+    <void method="add">
+     <int>180000</int>
+    </void>
+   </object>
+  </void>
+  <void method="put">
+   <string>SUBJECTDIRATTRFIELDORDER</string>
+   <object class="java.util.ArrayList"/>
+  </void>
+  <void method="put">
+   <int>0</int>
+   <string></string>
+  </void>
+  <void method="put">
+   <int>2000000</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>1000000</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>3000000</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>5</int>
+   <string></string>
+  </void>
+  <void method="put">
+   <int>2000005</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>1000005</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>3000005</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>5000005</int>
+   <boolean>false</boolean>
+  </void>
+  <void method="put">
+   <int>4000005</int>
+   <object class="java.util.LinkedHashMap">
+    <void method="put">
+     <string>RegexFieldValidator</string>
+     <string>^[a-z.]+$</string>
+    </void>
+   </object>
+  </void>
+  <void method="put">
+   <int>12</int>
+   <string>Acme</string>
+  </void>
+  <void method="put">
+   <int>2000012</int>
+   <boolean>false</boolean>
+  </void>
+  <void method="put">
+   <int>1000012</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>3000012</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>16</int>
+   <string>SE</string>
+  </void>
+  <void method="put">
+   <int>2000016</int>
+   <boolean>false</boolean>
+  </void>
+  <void method="put">
+   <int>1000016</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>3000016</int>
+   <boolean>false</boolean>
+  </void>
+  <void method="put">
+   <int>18</int>
+   <string></string>
+  </void>
+  <void method="put">
+   <int>2000018</int>
+   <boolean>false</boolean>
+  </void>
+  <void method="put">
+   <int>1000018</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>3000018</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>26</int>
+   <string></string>
+  </void>
+  <void method="put">
+   <int>1000026</int>
+   <boolean>false</boolean>
+  </void>
+  <void method="put">
+   <int>2000026</int>
+   <boolean>false</boolean>
+  </void>
+  <void method="put">
+   <int>3000026</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <string>ALLOW_MULTI_VALUE_RDNS</string>
+   <boolean>false</boolean>
+  </void>
+  <void method="put">
+   <string>PROFILETYPE</string>
+   <int>1</int>
+  </void>
+  <void method="put">
+   <string>USERNOTIFICATIONS</string>
+   <object class="java.util.ArrayList"/>
+  </void>
+ </object>
+</java>

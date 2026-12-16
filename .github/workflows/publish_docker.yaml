@@ -23,4 +23,9 @@ jobs:
     with:
       image: ilm/ejbca-ng-connector
       cache-scope: ejbca-ng-connector
+      # The Dockerfile builds the Go binary from the sources.
       pre-build: none
+      # Stamp the binary's version package (Dockerfile VERSION/COMMIT args).
+      build-args: |
+        VERSION=${{ github.ref_name }}
+        COMMIT=${{ github.sha }}

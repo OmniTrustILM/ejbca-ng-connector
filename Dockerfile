@@ -1,38 +1,19 @@
-# Build stage
-FROM maven:3.9.16-eclipse-temurin-21 AS build
-COPY src /home/app/src
-COPY pom.xml /home/app
-COPY docker /home/app/docker
-RUN mvn -f /home/app/pom.xml clean package
+FROM golang:1.27.5 AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+ARG VERSION=2.0.0-SNAPSHOT
+ARG COMMIT=dev
+RUN CGO_ENABLED=0 go build -trimpath \
+    -ldflags "-s -w \
+      -X github.com/OmniTrustILM/ejbca-ng-connector/internal/version.Version=${VERSION} \
+      -X github.com/OmniTrustILM/ejbca-ng-connector/internal/version.Commit=${COMMIT}" \
+    -o /out/ejbca-ng-connector ./cmd/ejbca-ng-connector
 
-# Package stage
-FROM eclipse-temurin:21-jre-alpine
-
-LABEL org.opencontainers.image.authors="ILM <ilm@omnitrust.com>"
-
-# apply outstanding Alpine security updates on top of the base image
-RUN apk --no-cache upgrade
-
-# add non root user ejbca-ng-connector
-RUN addgroup --system --gid 10001 ejbca-ng-connector && adduser --system --home /opt/ejbca-ng-connector --uid 10001 --ingroup ejbca-ng-connector ejbca-ng-connector
-
-COPY --from=build /home/app/docker /
-COPY --from=build /home/app/target/*.jar /opt/ejbca-ng-connector/app.jar
-
-WORKDIR /opt/ejbca-ng-connector
-
-ENV JDBC_URL=
-ENV JDBC_USERNAME=
-ENV JDBC_PASSWORD=
-ENV DB_SCHEMA=ejbca
+FROM gcr.io/distroless/static-debian13:nonroot
+COPY --from=build /out/ejbca-ng-connector /ejbca-ng-connector
 ENV PORT=8080
-ENV TRUSTED_CERTIFICATES=
-ENV REMOTE_DEBUG=false
-
-ENV HTTP_PROXY=
-ENV HTTPS_PROXY=
-ENV NO_PROXY=
-
-USER 10001
-
-ENTRYPOINT ["/opt/ejbca-ng-connector/entry.sh"]
+EXPOSE 8080
+USER 65532
+ENTRYPOINT ["/ejbca-ng-connector"]

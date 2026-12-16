@@ -1,0 +1,16 @@
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <soap:Fault>
+      <faultcode>soap:Server</faultcode>
+      <faultstring>CA ManagementCA-internal is offline.</faultstring>
+      <detail>
+        <ns2:EjbcaException xmlns:ns2="http://ws.protocol.core.ejbca.org/">
+          <errorCode>
+            <internalErrorCode>CA_OFFLINE</internalErrorCode>
+          </errorCode>
+          <message>CA ManagementCA-internal is offline.</message>
+        </ns2:EjbcaException>
+      </detail>
+    </soap:Fault>
+  </soap:Body>
+</soap:Envelope>

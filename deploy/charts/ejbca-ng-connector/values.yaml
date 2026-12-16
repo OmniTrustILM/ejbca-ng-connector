@@ -1,0 +1,212 @@
+# Default values for ejbca-ng-connector.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+nameOverride: ""
+fullnameOverride: ""
+
+replicaCount: 1
+
+image:
+  registry: hub.omnitrustregistry.com
+  repository: ilm
+  name: ejbca-ng-connector
+  # Empty takes the chart's own appVersion, or develop-latest in a development
+  # version of the chart (*-develop). develop-latest moves with every build: set
+  # a develop-<commit> tag to pin one, or pullPolicy Always to follow it.
+  tag: ""
+  # Digest to deploy instead of tag, when set.
+  digest: ""
+  pullPolicy: IfNotPresent
+  # Array of image pull secret names.
+  pullSecrets: []
+  # Override the image's default command/args.
+  command: []
+  args: []
+  # Matches the Dockerfile: the image runs as non-root uid/gid 65532 and
+  # needs no writable root filesystem.
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    readOnlyRootFilesystem: true
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: [ALL]
+  # Probe configuration. Every probe targets the connector's own health
+  # endpoints unless a custom probe definition is supplied.
+  probes:
+    liveness:
+      enabled: true
+      # Custom probe definition (e.g. tcpSocket), overrides the default
+      # httpGet below when set.
+      custom: {}
+      initialDelaySeconds: 5
+      timeoutSeconds: 5
+      periodSeconds: 10
+      successThreshold: 1
+      failureThreshold: 3
+    readiness:
+      enabled: true
+      custom: {}
+      initialDelaySeconds: 5
+      timeoutSeconds: 5
+      periodSeconds: 10
+      successThreshold: 1
+      failureThreshold: 3
+    startup:
+      enabled: true
+      custom: {}
+      initialDelaySeconds: 5
+      timeoutSeconds: 5
+      periodSeconds: 5
+      successThreshold: 1
+      failureThreshold: 10
+  resources: {}
+    # We follow recommendations and general guidelines to manage resources from:
+    # https://master.sdk.operatorframework.io/docs/best-practices/managing-resources/
+    # We recommend default requests for CPU and Memory, leaving the limits as a conscious
+    # choice for the user. If you do want to specify your own resources, uncomment the following
+    # lines, adjust them as necessary, and remove the curly braces after 'resources'.
+    # requests:
+    #   cpu: 100m
+    #   memory: 128Mi
+    #   ephemeral-storage: 128Mi
+    # limits:
+    #   memory: 256Mi
+    #   ephemeral-storage: 256Mi
+
+# The curl image used only by the helm-test connection-check hook
+# (templates/tests/test-connection.yaml); never runs as part of the
+# connector deployment itself.
+curl:
+  image:
+    registry: hub.omnitrustregistry.com
+    repository: ilm
+    name: curl
+    tag: 8.16.0
+    digest: ""
+    pullPolicy: IfNotPresent
+    pullSecrets: []
+    # The connection-check hook runs a single curl invocation and exits;
+    # these limits and requests are a generous safety net, not a sizing
+    # estimate. Requests are set at or below the matching limit.
+    resources:
+      requests:
+        memory: 32Mi
+        cpu: 50m
+        ephemeral-storage: 32Mi
+      limits:
+        memory: 64Mi
+
+service:
+  type: ClusterIP
+  port: 8080
+
+# The connector's environment contract (internal/config). Every variable it
+# reads has a home here.
+config:
+  # LOG_LEVEL: DEBUG, INFO, WARN, or ERROR. An unrecognized value falls back
+  # to INFO.
+  logLevel: "INFO"
+  # EJBCA_HTTP_TIMEOUT: how long one call to EJBCA may run, as a duration
+  # with a unit such as 20s or 1m. Empty uses the connector's default, 30s.
+  # Keep it below ILM Core's CONNECTOR_API_CLIENT_RESPONSE_TIMEOUT (35s by
+  # default). A value that is not a positive duration stops the connector at
+  # startup.
+  ejbcaHttpTimeout: ""
+  # EJBCA_SEARCH_PAGE_SIZE: number of certificates asked for in one EJBCA
+  # search request. Empty uses the connector's default, 100.
+  # EJBCA serves at most its maximum query count (500 by default); a larger
+  # value makes the discovery read at that size.
+  ejbcaSearchPageSize: ""
+
+# EJBCA_ENROLLMENT_PASSWORD_KEY: required. The key from which the connector
+# derives the enrollment password of each EJBCA end entity. Create the Secret
+# yourself and name it here; the value never goes into the Helm values. All
+# replicas must read the same key, and it must be kept across reinstalls: a
+# request waiting for approval in EJBCA is finished with a password derived
+# from it.
+#
+#   kubectl -n ilm create secret generic ejbca-ng-connector-enrollment-password \
+#     --from-literal=enrollment-password-key="$(openssl rand -base64 32)"
+enrollmentPasswordKey:
+  existingSecret: ""
+  existingSecretKey: enrollment-password-key
+
+otel:
+  # OTEL_SERVICE_NAME: service name attached to structured logs and traces.
+  serviceName: "ejbca-ng-connector"
+  # OTEL_EXPORTER_OTLP_ENDPOINT: OTLP collector endpoint for trace export.
+  # Tracing stays a local no-op (spans created and sampled, never exported)
+  # until this is set.
+  exporterOtlpEndpoint: ""
+
+tracing:
+  # TRACING_SAMPLING_PROBABILITY: ratio sampler probability in [0, 1]. Leave
+  # this string empty to defer to the connector's own compiled-in default
+  # (1.0) instead of setting the environment variable at all.
+  samplingProbability: "1.0"
+
+# TRUSTED_CERTIFICATES: additional CA certificates (PEM, concatenated),
+# trusted for every outbound TLS connection to EJBCA, in addition to the
+# trusted certificates of each authority. Rendered into its own Secret
+# (trusted-certificates-secret.yaml) and read from there; never stored
+# inline anywhere else. Empty by default.
+trusted:
+  certificates: ""
+
+# Go's net/http transport honors these automatically for outbound calls.
+# internal/config does not read them itself, but the deployment must still
+# be able to set them.
+httpProxy: ""
+httpsProxy: ""
+noProxy: ""
+
+# Extra secret-backed data for this connector, rendered into its own Secret
+# and injected as environment variables. Empty by default; prefer
+# enrollmentPasswordKey.existingSecret for the enrollment password key.
+secret:
+  data: {}
+
+serviceAccount:
+  # Specifies whether a ServiceAccount should be created.
+  create: true
+  # Annotations to add to the ServiceAccount.
+  annotations: {}
+  # The name of the ServiceAccount to use. If not set and create is true, a
+  # name is generated using the fullname template.
+  name: ""
+
+podLabels: {}
+
+podAnnotations: {}
+
+podSecurityContext: {}
+  # fsGroup: 2000
+
+# How long Kubernetes waits, after asking the pod to stop, before it kills it.
+# The connector first finishes the requests it is serving, for up to 30
+# seconds, then flushes traces for up to 5, so keep this at least 35 seconds.
+terminationGracePeriodSeconds: 40
+
+# Scratch space for the read-only root filesystem. The Go runtime and its
+# dependencies may need a writable /tmp even though this connector persists
+# no state of its own.
+volumes:
+  ephemeral:
+    sizeLimit: "16Mi"
+    # Set to "Memory" to back it with tmpfs instead of node storage.
+    medium: ""
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
+
+# Extension points, all empty (no-op) by default.
+initContainers: []
+additionalVolumes: []
+additionalVolumeMounts: []
+additionalEnv: []

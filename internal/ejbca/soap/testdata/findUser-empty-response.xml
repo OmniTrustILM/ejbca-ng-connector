@@ -1,0 +1,7 @@
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <ns2:findUserResponse xmlns:ns2="http://ws.protocol.core.ejbca.org/">
+
+    </ns2:findUserResponse>
+  </soap:Body>
+</soap:Envelope>

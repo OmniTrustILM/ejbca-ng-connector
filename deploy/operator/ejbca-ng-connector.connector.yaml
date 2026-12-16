@@ -1,0 +1,138 @@
+# ejbca-ng-connector -- ILM operator Connector CR.
+#
+# apiVersion/kind come from the ILM operator (otilm.com/v1alpha1); the
+# Connector CRD and its controller must already be installed in the target
+# cluster. From this one object the operator renders a Deployment, a Service,
+# and a dedicated ServiceAccount, and -- when the registration block below is
+# present -- registers the connector with ILM Core, once it is Running, at its
+# in-cluster Service URL (http://<name>.<namespace>.svc.cluster.local:<port>).
+# Core then calls GET /v2/info to discover the Authority Provider v3 and
+# Discovery Provider v2 interfaces.
+#
+# Use this manifest when the ILM operator manages this connector's lifecycle.
+# For a plain Kubernetes deployment, use the Helm chart at
+# deploy/charts/ejbca-ng-connector instead.
+#
+# Prerequisites:
+#   1. The ILM operator and its Connector CRD are installed in the cluster.
+#   2. A Secret holding the enrollment password key exists in the target
+#      namespace (referenced below as <ENROLLMENT_PASSWORD_SECRET_NAME>):
+#        kubectl -n <NAMESPACE> create secret generic ejbca-ng-connector-enrollment-password \
+#          --from-literal=enrollment-password-key="$(openssl rand -base64 32)"
+#      Every replica needs the same key, and it must survive a reinstall.
+#
+# Replace every <PLACEHOLDER> before applying.
+apiVersion: otilm.com/v1alpha1
+kind: Connector
+metadata:
+  name: ejbca-ng-connector
+  namespace: <NAMESPACE>              # e.g. ilm
+  labels:
+    app.kubernetes.io/part-of: ilm-platform
+spec:
+  image:
+    repository: hub.omnitrustregistry.com/ilm/ejbca-ng-connector
+    tag: "<IMAGE_TAG>"                 # e.g. a released version such as 2.0.0
+    pullPolicy: IfNotPresent
+
+  service:
+    port: 8080                         # must equal the PORT value below; the connector's
+    type: ClusterIP                    # registered URL is built from this port
+
+  # Matches the connector's Dockerfile: the image runs as non-root uid/gid
+  # 65532 on a read-only root filesystem. Both fields below already default
+  # to true on the Connector CRD; set explicitly for the reader's sake.
+  securityContext:
+    runAsNonRoot: true
+    readOnlyRootFilesystem: true
+
+  resources: {}
+    # We follow recommendations and general guidelines to manage resources from:
+    # https://master.sdk.operatorframework.io/docs/best-practices/managing-resources/
+    # We recommend default requests for CPU and Memory, leaving the limits as a conscious
+    # choice for the user. If you do want to specify your own resources, uncomment the following
+    # lines, adjust them as necessary, and remove the curly braces after 'resources'.
+    # requests:
+    #   cpu: 100m
+    #   memory: 128Mi
+    #   ephemeral-storage: 128Mi
+    # limits:
+    #   memory: 256Mi
+    #   ephemeral-storage: 256Mi
+
+  # Allows 30 seconds for requests in flight, then 5 to flush traces; keep in
+  # step with the chart.
+  lifecycle:
+    terminationGracePeriodSeconds: 40
+
+  # Scratch space for the read-only root filesystem, as in the Helm chart.
+  volumes:
+    - name: tmp
+      mountPath: /tmp
+      emptyDir:
+        sizeLimit: 16Mi
+
+  # The connector's environment contract (internal/config), mirroring the
+  # Helm chart's values.yaml so the two deployment paths agree.
+  env:
+    - name: PORT
+      value: "8080"                    # must equal spec.service.port above
+    - name: LOG_LEVEL
+      value: "INFO"                    # DEBUG, INFO, WARN, or ERROR; an unrecognized value falls back to INFO
+    # How long one call to EJBCA may run, as a duration with a unit; the default is 30s.
+    # Keep it below ILM Core's CONNECTOR_API_CLIENT_RESPONSE_TIMEOUT (35s by default).
+    # - name: EJBCA_HTTP_TIMEOUT
+    #   value: "30s"
+    # Certificates per EJBCA search request; the default is 100.
+    # - name: EJBCA_SEARCH_PAGE_SIZE
+    #   value: "100"
+    - name: OTEL_SERVICE_NAME
+      value: "ejbca-ng-connector"
+    # - name: OTEL_EXPORTER_OTLP_ENDPOINT
+    #   value: "https://otel-collector.example.com:4318"
+    - name: TRACING_SAMPLING_PROBABILITY
+      value: "1.0"                     # ratio in [0, 1]; out-of-range clamped, malformed gives 1.0
+    # Only when EJBCA must be reached through an outbound proxy.
+    # - name: HTTP_PROXY
+    #   value: "http://proxy.example.com:3128"
+    # - name: HTTPS_PROXY
+    #   value: "http://proxy.example.com:3128"
+    # - name: NO_PROXY
+    #   value: "svc.cluster.local,.internal"
+
+  secretRefs:
+    - name: <ENROLLMENT_PASSWORD_SECRET_NAME>   # e.g. ejbca-ng-connector-enrollment-password
+      type: env
+      keys:
+        - secretKey: enrollment-password-key
+          envVar: EJBCA_ENROLLMENT_PASSWORD_KEY
+    # Additional CA certificates, PEM-encoded, trusted for outbound TLS to every EJBCA.
+    # Create a Secret with the key ca.crt and uncomment:
+    # - name: <TRUSTED_CERTIFICATES_SECRET_NAME>
+    #   type: env
+    #   keys:
+    #     - secretKey: ca.crt
+    #       envVar: TRUSTED_CERTIFICATES
+
+  probes:
+    liveness:
+      path: /v2/health/liveness
+    readiness:
+      path: /v2/health/readiness
+
+  metrics:
+    enabled: true
+    path: /v1/metrics
+
+  # Registers the connector with ILM Core once it is Running. Remove this whole block to
+  # only deploy, then register manually through the ILM UI/API using the connector's Service
+  # URL instead.
+  registration:
+    name: "EJBCA-NG"
+    # The platform's BASE API URL, /api prefix INCLUDED -- the operator appends only
+    # /v2/connector/register.
+    platformUrl: "<ILM_CORE_API_URL>"  # e.g. https://core.<PLATFORM_NAMESPACE>.svc.cluster.local:8080/api
+    authType: none
+    customAttributes:
+      - name: description
+        content: "EJBCA Authority Provider v3 and Discovery Provider v2 connector"

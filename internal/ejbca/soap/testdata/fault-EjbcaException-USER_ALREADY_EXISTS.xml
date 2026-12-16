@@ -1,0 +1,16 @@
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <soap:Fault>
+      <faultcode>soap:Server</faultcode>
+      <faultstring>User alice-internal-7781 already exists.</faultstring>
+      <detail>
+        <ns2:EjbcaException xmlns:ns2="http://ws.protocol.core.ejbca.org/">
+          <errorCode>
+            <internalErrorCode>USER_ALREADY_EXISTS</internalErrorCode>
+          </errorCode>
+          <message>User alice-internal-7781 already exists.</message>
+        </ns2:EjbcaException>
+      </detail>
+    </soap:Fault>
+  </soap:Body>
+</soap:Envelope>

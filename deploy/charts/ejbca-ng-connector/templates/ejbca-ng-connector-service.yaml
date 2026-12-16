@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "ejbca-ng-connector.fullname" . }}
+  labels:
+    {{- include "ejbca-ng-connector.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
+  selector:
+    {{- include "ejbca-ng-connector.selectorLabels" . | nindent 4 }}

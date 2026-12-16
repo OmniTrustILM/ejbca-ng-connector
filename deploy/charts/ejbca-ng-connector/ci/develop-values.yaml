@@ -1,0 +1,24 @@
+# Values for `ct install`. chart-testing installs the chart once per file in
+# this directory, so this file exists to make that install work in an
+# ephemeral kind cluster; it is a test fixture rather than a deployment
+# example.
+#
+# The job builds this repository's Dockerfile, tags it at the chart's own
+# image reference with this tag, and loads it into the kind node, so the
+# install exercises the chart against the image the change produces.
+# IfNotPresent then finds it locally without reaching the registry.
+image:
+  tag: ci-test
+  pullPolicy: IfNotPresent
+  # Named so the rendered pod carries an imagePullSecrets entry and the job
+  # creates the matching secret. The image is already in the node, so this is
+  # never used to pull.
+  pullSecrets:
+    - ilmcred
+
+# The connector does not start without EJBCA_ENROLLMENT_PASSWORD_KEY, and the
+# job cannot create a Secret before the install, so the chart's own Secret
+# carries a fixed value that is used only in the throwaway test cluster.
+secret:
+  data:
+    EJBCA_ENROLLMENT_PASSWORD_KEY: chart-testing-only

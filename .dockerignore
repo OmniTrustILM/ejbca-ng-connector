@@ -1,0 +1,14 @@
+.git
+.github
+.idea
+.claude
+docs
+.superpowers
+test
+scripts
+*.md
+*.test
+coverage.out
+golangci-lint-report.xml
+.golangci.yml
+.DS_Store

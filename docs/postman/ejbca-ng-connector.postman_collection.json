@@ -1,0 +1,1475 @@
+{
+  "info": {
+    "_postman_id": "c1b7d5a4-3e92-4f68-8a15-72d0b9e4a6c3",
+    "name": "EJBCA Connector",
+    "description": "Manual test collection for the EJBCA connector's HTTP surface (Authority Provider v3, Discovery Provider v2). It drives the connector, which talks to EJBCA with the client keystore of the environment; no ILM Core is involved. The bodies are what Core sends.\n\nSee `docs/postman/README.md` for the setup and the variables.\n",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Connector baseline (no EJBCA needed)",
+      "description": "Identity, health and metrics.",
+      "item": [
+        {
+          "name": "GET /v2/info",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{connectorUrl}}/v2/info",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v2",
+                "info"
+              ]
+            },
+            "description": "Connector identity and the interfaces it mounts: authority v3 and discovery v2."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });\npm.test(\"authority and discovery interfaces are advertised\", function () { var codes = pm.response.json().interfaces.map(function (i) { return i.code; }); pm.expect(codes).to.include(\"authority\"); pm.expect(codes).to.include(\"discovery\"); });"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /v2/health/liveness",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{connectorUrl}}/v2/health/liveness",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v2",
+                "health",
+                "liveness"
+              ]
+            },
+            "description": "Liveness probe."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /v1/metrics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{connectorUrl}}/v1/metrics",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v1",
+                "metrics"
+              ]
+            },
+            "description": "Prometheus metrics."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Authority",
+      "description": "Attributes, connection check, RA profile attributes and their callbacks, certificate types, CA certificates, CRL.",
+      "item": [
+        {
+          "name": "Authority attributes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{connectorUrl}}/v3/authorityProvider/authorities/attributes",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v3",
+                "authorityProvider",
+                "authorities",
+                "attributes"
+              ]
+            },
+            "description": "The attributes of an authority: EJBCA URL, client keystore, trusted certificates."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Connection check",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v3/authorityProvider/authorities",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v3",
+                "authorityProvider",
+                "authorities"
+              ]
+            },
+            "description": "Connects to EJBCA with the client keystore and answers the EJBCA version as authority metadata. 204 or 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  {\n    \"content\": [\n      {\n        \"contentType\": \"string\",\n        \"data\": \"{{ejbcaUrl}}\"\n      }\n    ],\n    \"contentType\": \"string\",\n    \"name\": \"data_ejbcaUrl\",\n    \"uuid\": \"\",\n    \"version\": \"v3\"\n  },\n  {\n    \"content\": [\n      {\n        \"contentType\": \"resource\",\n        \"data\": {\n          \"content\": {\n            \"content\": \"{{clientKeystoreBase64}}\",\n            \"keyStoreType\": \"PKCS12\",\n            \"password\": \"{{clientKeystorePassword}}\",\n            \"type\": \"keyStore\"\n          },\n          \"name\": \"ks\",\n          \"resource\": \"secrets\",\n          \"uuid\": \"\"\n        }\n      }\n    ],\n    \"contentType\": \"resource\",\n    \"name\": \"data_clientKeystore\",\n    \"uuid\": \"\",\n    \"version\": \"v3\"\n  },\n  {\n    \"content\": [\n      {\n        \"contentType\": \"resource\",\n        \"data\": {\n          \"content\": \"{{trustedCertificateBase64}}\",\n          \"name\": \"ca\",\n          \"resource\": \"certificates\",\n          \"uuid\": \"\"\n        }\n      }\n    ],\n    \"contentType\": \"resource\",\n    \"name\": \"data_trustedCertificates\",\n    \"uuid\": \"\",\n    \"version\": \"v3\"\n  }\n]",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is one of (200, 204)\", function () { pm.expect([200, 204]).to.include(pm.response.code); });"
+              }
+            }
+          ]
+        },
+        {
+          "name": "RA profile attributes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v3/authorityProvider/authorities/raProfile/attributes",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v3",
+                "authorityProvider",
+                "authorities",
+                "raProfile",
+                "attributes"
+              ]
+            },
+            "description": "Attributes of an RA profile: end entity profile, certificate profile, CA, username generation, notifications.",
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  {\n    \"content\": [\n      {\n        \"contentType\": \"string\",\n        \"data\": \"{{ejbcaUrl}}\"\n      }\n    ],\n    \"contentType\": \"string\",\n    \"name\": \"data_ejbcaUrl\",\n    \"uuid\": \"\",\n    \"version\": \"v3\"\n  },\n  {\n    \"content\": [\n      {\n        \"contentType\": \"resource\",\n        \"data\": {\n          \"content\": {\n            \"content\": \"{{clientKeystoreBase64}}\",\n            \"keyStoreType\": \"PKCS12\",\n            \"password\": \"{{clientKeystorePassword}}\",\n            \"type\": \"keyStore\"\n          },\n          \"name\": \"ks\",\n          \"resource\": \"secrets\",\n          \"uuid\": \"\"\n        }\n      }\n    ],\n    \"contentType\": \"resource\",\n    \"name\": \"data_clientKeystore\",\n    \"uuid\": \"\",\n    \"version\": \"v3\"\n  },\n  {\n    \"content\": [\n      {\n        \"contentType\": \"resource\",\n        \"data\": {\n          \"content\": \"{{trustedCertificateBase64}}\",\n          \"name\": \"ca\",\n          \"resource\": \"certificates\",\n          \"uuid\": \"\"\n        }\n      }\n    ],\n    \"contentType\": \"resource\",\n    \"name\": \"data_trustedCertificates\",\n    \"uuid\": \"\",\n    \"version\": \"v3\"\n  }\n]",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Callback: end entity profiles",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v2/attributes/callback",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v2",
+                "attributes",
+                "callback"
+              ]
+            },
+            "description": "Options of the end entity profile attribute.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"attributeName\": \"data_endEntityProfile\",\n  \"attributeUuid\": \"2c0cde78-96e5-47ac-9126-576846c1d518\",\n  \"connectorInterface\": \"authority\",\n  \"contextAttributes\": [\n    {\n      \"attributes\": [\n        {\n          \"content\": [\n            {\n              \"contentType\": \"string\",\n              \"data\": \"{{ejbcaUrl}}\"\n            }\n          ],\n          \"contentType\": \"string\",\n          \"name\": \"data_ejbcaUrl\",\n          \"uuid\": \"\",\n          \"version\": \"v3\"\n        },\n        {\n          \"content\": [\n            {\n              \"contentType\": \"resource\",\n              \"data\": {\n                \"content\": {\n                  \"content\": \"{{clientKeystoreBase64}}\",\n                  \"keyStoreType\": \"PKCS12\",\n                  \"password\": \"{{clientKeystorePassword}}\",\n                  \"type\": \"keyStore\"\n                },\n                \"name\": \"ks\",\n                \"resource\": \"secrets\",\n                \"uuid\": \"\"\n              }\n            }\n          ],\n          \"contentType\": \"resource\",\n          \"name\": \"data_clientKeystore\",\n          \"uuid\": \"\",\n          \"version\": \"v3\"\n        },\n        {\n          \"content\": [\n            {\n              \"contentType\": \"resource\",\n              \"data\": {\n                \"content\": \"{{trustedCertificateBase64}}\",\n                \"name\": \"ca\",\n                \"resource\": \"certificates\",\n                \"uuid\": \"\"\n              }\n            }\n          ],\n          \"contentType\": \"resource\",\n          \"name\": \"data_trustedCertificates\",\n          \"uuid\": \"\",\n          \"version\": \"v3\"\n        }\n      ],\n      \"scope\": \"authorities\"\n    }\n  ],\n  \"currentAttributes\": [],\n  \"interfaceVersion\": \"v3\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });\npm.test(\"lists options\", function () { pm.expect(pm.response.json().content.length).to.be.above(0); });"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Callback: certificate profiles",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v2/attributes/callback",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v2",
+                "attributes",
+                "callback"
+              ]
+            },
+            "description": "Certificate profiles of {{endEntityProfileId}}.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"attributeName\": \"data_certificateProfile\",\n  \"attributeUuid\": \"e8e44a9c-d5b9-4190-90e7-4e2b15f544c6\",\n  \"connectorInterface\": \"authority\",\n  \"contextAttributes\": [\n    {\n      \"attributes\": [\n        {\n          \"content\": [\n            {\n              \"contentType\": \"string\",\n              \"data\": \"{{ejbcaUrl}}\"\n            }\n          ],\n          \"contentType\": \"string\",\n          \"name\": \"data_ejbcaUrl\",\n          \"uuid\": \"\",\n          \"version\": \"v3\"\n        },\n        {\n          \"content\": [\n            {\n              \"contentType\": \"resource\",\n              \"data\": {\n                \"content\": {\n                  \"content\": \"{{clientKeystoreBase64}}\",\n                  \"keyStoreType\": \"PKCS12\",\n                  \"password\": \"{{clientKeystorePassword}}\",\n                  \"type\": \"keyStore\"\n                },\n                \"name\": \"ks\",\n                \"resource\": \"secrets\",\n                \"uuid\": \"\"\n              }\n            }\n          ],\n          \"contentType\": \"resource\",\n          \"name\": \"data_clientKeystore\",\n          \"uuid\": \"\",\n          \"version\": \"v3\"\n        },\n        {\n          \"content\": [\n            {\n              \"contentType\": \"resource\",\n              \"data\": {\n                \"content\": \"{{trustedCertificateBase64}}\",\n                \"name\": \"ca\",\n                \"resource\": \"certificates\",\n                \"uuid\": \"\"\n              }\n            }\n          ],\n          \"contentType\": \"resource\",\n          \"name\": \"data_trustedCertificates\",\n          \"uuid\": \"\",\n          \"version\": \"v3\"\n        }\n      ],\n      \"scope\": \"authorities\"\n    }\n  ],\n  \"currentAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{endEntityProfileId}},\n            \"name\": \"{{endEntityProfileName}}\"\n          },\n          \"reference\": \"{{endEntityProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_endEntityProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"interfaceVersion\": \"v3\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });\npm.test(\"lists options\", function () { pm.expect(pm.response.json().content.length).to.be.above(0); });"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Callback: certification authorities",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v2/attributes/callback",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v2",
+                "attributes",
+                "callback"
+              ]
+            },
+            "description": "CAs of {{endEntityProfileId}}.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"attributeName\": \"data_certificationAuthority\",\n  \"attributeUuid\": \"4a2bf23f-4d43-4186-a370-a009cbc495af\",\n  \"connectorInterface\": \"authority\",\n  \"contextAttributes\": [\n    {\n      \"attributes\": [\n        {\n          \"content\": [\n            {\n              \"contentType\": \"string\",\n              \"data\": \"{{ejbcaUrl}}\"\n            }\n          ],\n          \"contentType\": \"string\",\n          \"name\": \"data_ejbcaUrl\",\n          \"uuid\": \"\",\n          \"version\": \"v3\"\n        },\n        {\n          \"content\": [\n            {\n              \"contentType\": \"resource\",\n              \"data\": {\n                \"content\": {\n                  \"content\": \"{{clientKeystoreBase64}}\",\n                  \"keyStoreType\": \"PKCS12\",\n                  \"password\": \"{{clientKeystorePassword}}\",\n                  \"type\": \"keyStore\"\n                },\n                \"name\": \"ks\",\n                \"resource\": \"secrets\",\n                \"uuid\": \"\"\n              }\n            }\n          ],\n          \"contentType\": \"resource\",\n          \"name\": \"data_clientKeystore\",\n          \"uuid\": \"\",\n          \"version\": \"v3\"\n        },\n        {\n          \"content\": [\n            {\n              \"contentType\": \"resource\",\n              \"data\": {\n                \"content\": \"{{trustedCertificateBase64}}\",\n                \"name\": \"ca\",\n                \"resource\": \"certificates\",\n                \"uuid\": \"\"\n              }\n            }\n          ],\n          \"contentType\": \"resource\",\n          \"name\": \"data_trustedCertificates\",\n          \"uuid\": \"\",\n          \"version\": \"v3\"\n        }\n      ],\n      \"scope\": \"authorities\"\n    }\n  ],\n  \"currentAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{endEntityProfileId}},\n            \"name\": \"{{endEntityProfileName}}\"\n          },\n          \"reference\": \"{{endEntityProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_endEntityProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"interfaceVersion\": \"v3\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });\npm.test(\"lists options\", function () { pm.expect(pm.response.json().content.length).to.be.above(0); });"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Certificate types",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v3/authorityProvider/authorities/certificateTypes",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v3",
+                "authorityProvider",
+                "authorities",
+                "certificateTypes"
+              ]
+            },
+            "description": "Certificate types the authority issues: X.509 only.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"authorityAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{ejbcaUrl}}\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_ejbcaUrl\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": {\n              \"content\": \"{{clientKeystoreBase64}}\",\n              \"keyStoreType\": \"PKCS12\",\n              \"password\": \"{{clientKeystorePassword}}\",\n              \"type\": \"keyStore\"\n            },\n            \"name\": \"ks\",\n            \"resource\": \"secrets\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_clientKeystore\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": \"{{trustedCertificateBase64}}\",\n            \"name\": \"ca\",\n            \"resource\": \"certificates\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_trustedCertificates\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });"
+              }
+            }
+          ]
+        },
+        {
+          "name": "CA certificates",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v3/authorityProvider/authorities/caCertificates",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v3",
+                "authorityProvider",
+                "authorities",
+                "caCertificates"
+              ]
+            },
+            "description": "The certificate chain of the CA selected by the RA profile.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"authorityAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{ejbcaUrl}}\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_ejbcaUrl\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": {\n              \"content\": \"{{clientKeystoreBase64}}\",\n              \"keyStoreType\": \"PKCS12\",\n              \"password\": \"{{clientKeystorePassword}}\",\n              \"type\": \"keyStore\"\n            },\n            \"name\": \"ks\",\n            \"resource\": \"secrets\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_clientKeystore\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": \"{{trustedCertificateBase64}}\",\n            \"name\": \"ca\",\n            \"resource\": \"certificates\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_trustedCertificates\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"raProfileAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{endEntityProfileId}},\n            \"name\": \"{{endEntityProfileName}}\"\n          },\n          \"reference\": \"{{endEntityProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_endEntityProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{certificateProfileId}},\n            \"name\": \"{{certificateProfileName}}\"\n          },\n          \"reference\": \"{{certificateProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificateProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{caId}},\n            \"name\": \"{{caName}}\"\n          },\n          \"reference\": \"{{caName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificationAuthority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"RANDOM\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernameGenMethod\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"postman-\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePrefix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePostfix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"boolean\",\n          \"data\": false\n        }\n      ],\n      \"contentType\": \"boolean\",\n      \"name\": \"data_sendNotifications\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });"
+              }
+            }
+          ]
+        },
+        {
+          "name": "CRL",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v3/authorityProvider/authorities/crl",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v3",
+                "authorityProvider",
+                "authorities",
+                "crl"
+              ]
+            },
+            "description": "The latest full CRL of the CA selected by the RA profile.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"authorityAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{ejbcaUrl}}\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_ejbcaUrl\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": {\n              \"content\": \"{{clientKeystoreBase64}}\",\n              \"keyStoreType\": \"PKCS12\",\n              \"password\": \"{{clientKeystorePassword}}\",\n              \"type\": \"keyStore\"\n            },\n            \"name\": \"ks\",\n            \"resource\": \"secrets\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_clientKeystore\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": \"{{trustedCertificateBase64}}\",\n            \"name\": \"ca\",\n            \"resource\": \"certificates\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_trustedCertificates\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"delta\": false,\n  \"raProfileAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{endEntityProfileId}},\n            \"name\": \"{{endEntityProfileName}}\"\n          },\n          \"reference\": \"{{endEntityProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_endEntityProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{certificateProfileId}},\n            \"name\": \"{{certificateProfileName}}\"\n          },\n          \"reference\": \"{{certificateProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificateProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{caId}},\n            \"name\": \"{{caName}}\"\n          },\n          \"reference\": \"{{caName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificationAuthority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"RANDOM\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernameGenMethod\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"postman-\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePrefix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePostfix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"boolean\",\n          \"data\": false\n        }\n      ],\n      \"contentType\": \"boolean\",\n      \"name\": \"data_sendNotifications\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Certificates",
+      "description": "Issue, renew, identify, revoke and register on the RA profile of {{certificateProfileName}}. Send in order: later requests replay what earlier ones saved.",
+      "item": [
+        {
+          "name": "Request attributes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v3/authorityProvider/certificates/request/attributes",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v3",
+                "authorityProvider",
+                "certificates",
+                "request",
+                "attributes"
+              ]
+            },
+            "description": "Fields of the end entity profile as certificate request attributes.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"authorityAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{ejbcaUrl}}\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_ejbcaUrl\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": {\n              \"content\": \"{{clientKeystoreBase64}}\",\n              \"keyStoreType\": \"PKCS12\",\n              \"password\": \"{{clientKeystorePassword}}\",\n              \"type\": \"keyStore\"\n            },\n            \"name\": \"ks\",\n            \"resource\": \"secrets\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_clientKeystore\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": \"{{trustedCertificateBase64}}\",\n            \"name\": \"ca\",\n            \"resource\": \"certificates\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_trustedCertificates\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"raProfileAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{endEntityProfileId}},\n            \"name\": \"{{endEntityProfileName}}\"\n          },\n          \"reference\": \"{{endEntityProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_endEntityProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{certificateProfileId}},\n            \"name\": \"{{certificateProfileName}}\"\n          },\n          \"reference\": \"{{certificateProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificateProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{caId}},\n            \"name\": \"{{caName}}\"\n          },\n          \"reference\": \"{{caName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificationAuthority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"RANDOM\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernameGenMethod\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"postman-\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePrefix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePostfix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"boolean\",\n          \"data\": false\n        }\n      ],\n      \"contentType\": \"boolean\",\n      \"name\": \"data_sendNotifications\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Issue attributes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v3/authorityProvider/certificates/issue/attributes",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v3",
+                "authorityProvider",
+                "certificates",
+                "issue",
+                "attributes"
+              ]
+            },
+            "description": "Attributes of an issue request: e-mail and extension data.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"authorityAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{ejbcaUrl}}\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_ejbcaUrl\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": {\n              \"content\": \"{{clientKeystoreBase64}}\",\n              \"keyStoreType\": \"PKCS12\",\n              \"password\": \"{{clientKeystorePassword}}\",\n              \"type\": \"keyStore\"\n            },\n            \"name\": \"ks\",\n            \"resource\": \"secrets\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_clientKeystore\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": \"{{trustedCertificateBase64}}\",\n            \"name\": \"ca\",\n            \"resource\": \"certificates\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_trustedCertificates\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"raProfileAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{endEntityProfileId}},\n            \"name\": \"{{endEntityProfileName}}\"\n          },\n          \"reference\": \"{{endEntityProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_endEntityProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{certificateProfileId}},\n            \"name\": \"{{certificateProfileName}}\"\n          },\n          \"reference\": \"{{certificateProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificateProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{caId}},\n            \"name\": \"{{caName}}\"\n          },\n          \"reference\": \"{{caName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificationAuthority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"RANDOM\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernameGenMethod\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"postman-\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePrefix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePostfix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"boolean\",\n          \"data\": false\n        }\n      ],\n      \"contentType\": \"boolean\",\n      \"name\": \"data_sendNotifications\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Issue (CSR)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v3/authorityProvider/certificates/issue",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v3",
+                "authorityProvider",
+                "certificates",
+                "issue"
+              ]
+            },
+            "description": "Issues a certificate for {{csrBase64}}; its subject must be new to EJBCA. Saves issueMeta and issuedCertificateBase64.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"attributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"postman@example.com\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_email\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"authorityAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{ejbcaUrl}}\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_ejbcaUrl\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": {\n              \"content\": \"{{clientKeystoreBase64}}\",\n              \"keyStoreType\": \"PKCS12\",\n              \"password\": \"{{clientKeystorePassword}}\",\n              \"type\": \"keyStore\"\n            },\n            \"name\": \"ks\",\n            \"resource\": \"secrets\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_clientKeystore\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": \"{{trustedCertificateBase64}}\",\n            \"name\": \"ca\",\n            \"resource\": \"certificates\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_trustedCertificates\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"format\": \"pkcs10\",\n  \"raProfileAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{endEntityProfileId}},\n            \"name\": \"{{endEntityProfileName}}\"\n          },\n          \"reference\": \"{{endEntityProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_endEntityProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{certificateProfileId}},\n            \"name\": \"{{certificateProfileName}}\"\n          },\n          \"reference\": \"{{certificateProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificateProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{caId}},\n            \"name\": \"{{caName}}\"\n          },\n          \"reference\": \"{{caName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificationAuthority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"RANDOM\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernameGenMethod\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"postman-\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePrefix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePostfix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"boolean\",\n          \"data\": false\n        }\n      ],\n      \"contentType\": \"boolean\",\n      \"name\": \"data_sendNotifications\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"request\": \"{{csrBase64}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });\nvar json = pm.response.json();\npm.test(\"certificate and metadata returned\", function () { pm.expect(json.certificateData).to.be.a(\"string\"); pm.expect(json.meta).to.be.an(\"array\"); });\npm.environment.set(\"issueMeta\", JSON.stringify(json.meta));\npm.environment.set(\"issuedCertificateBase64\", json.certificateData);"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Renew",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v3/authorityProvider/certificates/renew",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v3",
+                "authorityProvider",
+                "certificates",
+                "renew"
+              ]
+            },
+            "description": "Renews the issued certificate with the issue metadata replayed. Saves renewMeta and replaces issuedCertificateBase64 with the renewed certificate.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"authorityAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{ejbcaUrl}}\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_ejbcaUrl\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": {\n              \"content\": \"{{clientKeystoreBase64}}\",\n              \"keyStoreType\": \"PKCS12\",\n              \"password\": \"{{clientKeystorePassword}}\",\n              \"type\": \"keyStore\"\n            },\n            \"name\": \"ks\",\n            \"resource\": \"secrets\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_clientKeystore\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": \"{{trustedCertificateBase64}}\",\n            \"name\": \"ca\",\n            \"resource\": \"certificates\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_trustedCertificates\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"existingCertificate\": \"{{issuedCertificateBase64}}\",\n  \"format\": \"pkcs10\",\n  \"raProfileAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{endEntityProfileId}},\n            \"name\": \"{{endEntityProfileName}}\"\n          },\n          \"reference\": \"{{endEntityProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_endEntityProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{certificateProfileId}},\n            \"name\": \"{{certificateProfileName}}\"\n          },\n          \"reference\": \"{{certificateProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificateProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{caId}},\n            \"name\": \"{{caName}}\"\n          },\n          \"reference\": \"{{caName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificationAuthority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"RANDOM\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernameGenMethod\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"postman-\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePrefix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePostfix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"boolean\",\n          \"data\": false\n        }\n      ],\n      \"contentType\": \"boolean\",\n      \"name\": \"data_sendNotifications\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"request\": \"{{csrBase64}}\",\n  \"reuseKey\": false,\n  \"meta\": {{issueMeta}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });\nvar json = pm.response.json();\npm.test(\"certificate and metadata returned\", function () { pm.expect(json.certificateData).to.be.a(\"string\"); pm.expect(json.meta).to.be.an(\"array\"); });\npm.environment.set(\"renewMeta\", JSON.stringify(json.meta));\npm.environment.set(\"issuedCertificateBase64\", json.certificateData);"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Identify",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v3/authorityProvider/certificates/identify",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v3",
+                "authorityProvider",
+                "certificates",
+                "identify"
+              ]
+            },
+            "description": "Answers the metadata that identifies the certificate: end entity username, profiles and CA.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"authorityAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{ejbcaUrl}}\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_ejbcaUrl\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": {\n              \"content\": \"{{clientKeystoreBase64}}\",\n              \"keyStoreType\": \"PKCS12\",\n              \"password\": \"{{clientKeystorePassword}}\",\n              \"type\": \"keyStore\"\n            },\n            \"name\": \"ks\",\n            \"resource\": \"secrets\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_clientKeystore\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": \"{{trustedCertificateBase64}}\",\n            \"name\": \"ca\",\n            \"resource\": \"certificates\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_trustedCertificates\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"certificate\": \"{{issuedCertificateBase64}}\",\n  \"raProfileAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{endEntityProfileId}},\n            \"name\": \"{{endEntityProfileName}}\"\n          },\n          \"reference\": \"{{endEntityProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_endEntityProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{certificateProfileId}},\n            \"name\": \"{{certificateProfileName}}\"\n          },\n          \"reference\": \"{{certificateProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificateProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{caId}},\n            \"name\": \"{{caName}}\"\n          },\n          \"reference\": \"{{caName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificationAuthority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"RANDOM\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernameGenMethod\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"postman-\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePrefix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePostfix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"boolean\",\n          \"data\": false\n        }\n      ],\n      \"contentType\": \"boolean\",\n      \"name\": \"data_sendNotifications\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });\npm.test(\"username returned\", function () { var names = pm.response.json().meta.map(function (m) { return m.name; }); pm.expect(names).to.include(\"ejbcaUsername\"); });"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revoke",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v3/authorityProvider/certificates/revoke",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v3",
+                "authorityProvider",
+                "certificates",
+                "revoke"
+              ]
+            },
+            "description": "Revokes the certificate for key compromise. 204 when done; 202 when EJBCA waits for an approval (saves revokeMeta).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"authorityAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{ejbcaUrl}}\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_ejbcaUrl\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": {\n              \"content\": \"{{clientKeystoreBase64}}\",\n              \"keyStoreType\": \"PKCS12\",\n              \"password\": \"{{clientKeystorePassword}}\",\n              \"type\": \"keyStore\"\n            },\n            \"name\": \"ks\",\n            \"resource\": \"secrets\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_clientKeystore\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": \"{{trustedCertificateBase64}}\",\n            \"name\": \"ca\",\n            \"resource\": \"certificates\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_trustedCertificates\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"certificate\": \"{{issuedCertificateBase64}}\",\n  \"raProfileAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{endEntityProfileId}},\n            \"name\": \"{{endEntityProfileName}}\"\n          },\n          \"reference\": \"{{endEntityProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_endEntityProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{certificateProfileId}},\n            \"name\": \"{{certificateProfileName}}\"\n          },\n          \"reference\": \"{{certificateProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificateProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{caId}},\n            \"name\": \"{{caName}}\"\n          },\n          \"reference\": \"{{caName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificationAuthority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"RANDOM\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernameGenMethod\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"postman-\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePrefix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePostfix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"boolean\",\n          \"data\": false\n        }\n      ],\n      \"contentType\": \"boolean\",\n      \"name\": \"data_sendNotifications\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"reason\": \"keyCompromise\",\n  \"meta\": {{renewMeta}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is one of (202, 204)\", function () { pm.expect([202, 204]).to.include(pm.response.code); });\nif (pm.response.code === 202) { pm.environment.set(\"revokeMeta\", JSON.stringify(pm.response.json().meta)); }"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v3/authorityProvider/certificates/register",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v3",
+                "authorityProvider",
+                "certificates",
+                "register"
+              ]
+            },
+            "description": "Creates the end entity without issuing. Saves registerMeta.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"authorityAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{ejbcaUrl}}\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_ejbcaUrl\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": {\n              \"content\": \"{{clientKeystoreBase64}}\",\n              \"keyStoreType\": \"PKCS12\",\n              \"password\": \"{{clientKeystorePassword}}\",\n              \"type\": \"keyStore\"\n            },\n            \"name\": \"ks\",\n            \"resource\": \"secrets\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_clientKeystore\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": \"{{trustedCertificateBase64}}\",\n            \"name\": \"ca\",\n            \"resource\": \"certificates\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_trustedCertificates\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"raProfileAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{endEntityProfileId}},\n            \"name\": \"{{endEntityProfileName}}\"\n          },\n          \"reference\": \"{{endEntityProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_endEntityProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{certificateProfileId}},\n            \"name\": \"{{certificateProfileName}}\"\n          },\n          \"reference\": \"{{certificateProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificateProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{caId}},\n            \"name\": \"{{caName}}\"\n          },\n          \"reference\": \"{{caName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificationAuthority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"RANDOM\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernameGenMethod\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"postman-\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePrefix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePostfix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"boolean\",\n          \"data\": false\n        }\n      ],\n      \"contentType\": \"boolean\",\n      \"name\": \"data_sendNotifications\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"requestContent\": {\n    \"certificateType\": \"X.509\",\n    \"subject\": [\n      {\n        \"type\": \"CN\",\n        \"value\": \"postman-registered-{{$guid}}\"\n      },\n      {\n        \"type\": \"C\",\n        \"value\": \"CZ\"\n      }\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });\npm.environment.set(\"registerMeta\", JSON.stringify(pm.response.json().meta));"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Issue bound to the registered end entity",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v3/authorityProvider/certificates/issue",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v3",
+                "authorityProvider",
+                "certificates",
+                "issue"
+              ]
+            },
+            "description": "Issues for the registered end entity: its subject wins over the CSR's.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"attributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"postman@example.com\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_email\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"authorityAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{ejbcaUrl}}\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_ejbcaUrl\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": {\n              \"content\": \"{{clientKeystoreBase64}}\",\n              \"keyStoreType\": \"PKCS12\",\n              \"password\": \"{{clientKeystorePassword}}\",\n              \"type\": \"keyStore\"\n            },\n            \"name\": \"ks\",\n            \"resource\": \"secrets\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_clientKeystore\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": \"{{trustedCertificateBase64}}\",\n            \"name\": \"ca\",\n            \"resource\": \"certificates\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_trustedCertificates\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"format\": \"pkcs10\",\n  \"raProfileAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{endEntityProfileId}},\n            \"name\": \"{{endEntityProfileName}}\"\n          },\n          \"reference\": \"{{endEntityProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_endEntityProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{certificateProfileId}},\n            \"name\": \"{{certificateProfileName}}\"\n          },\n          \"reference\": \"{{certificateProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificateProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{caId}},\n            \"name\": \"{{caName}}\"\n          },\n          \"reference\": \"{{caName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificationAuthority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"RANDOM\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernameGenMethod\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"postman-\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePrefix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePostfix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"boolean\",\n          \"data\": false\n        }\n      ],\n      \"contentType\": \"boolean\",\n      \"name\": \"data_sendNotifications\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"request\": \"{{boundCsrBase64}}\",\n  \"meta\": {{registerMeta}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });\nvar json = pm.response.json();\npm.test(\"certificate and metadata returned\", function () { pm.expect(json.certificateData).to.be.a(\"string\"); pm.expect(json.meta).to.be.an(\"array\"); });\n"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Approvals",
+      "description": "RA profile on {{approvalCertificateProfileName}}. Approve in EJBCA between the requests as the README describes.",
+      "item": [
+        {
+          "name": "Issue (approval profile)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v3/authorityProvider/certificates/issue",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v3",
+                "authorityProvider",
+                "certificates",
+                "issue"
+              ]
+            },
+            "description": "RA profile on {{approvalCertificateProfileName}}: EJBCA waits for an approval. Answers 202; saves approvalMeta.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"attributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"postman@example.com\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_email\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"authorityAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{ejbcaUrl}}\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_ejbcaUrl\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": {\n              \"content\": \"{{clientKeystoreBase64}}\",\n              \"keyStoreType\": \"PKCS12\",\n              \"password\": \"{{clientKeystorePassword}}\",\n              \"type\": \"keyStore\"\n            },\n            \"name\": \"ks\",\n            \"resource\": \"secrets\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_clientKeystore\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": \"{{trustedCertificateBase64}}\",\n            \"name\": \"ca\",\n            \"resource\": \"certificates\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_trustedCertificates\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"format\": \"pkcs10\",\n  \"raProfileAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{endEntityProfileId}},\n            \"name\": \"{{endEntityProfileName}}\"\n          },\n          \"reference\": \"{{endEntityProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_endEntityProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{approvalCertificateProfileId}},\n            \"name\": \"{{approvalCertificateProfileName}}\"\n          },\n          \"reference\": \"{{approvalCertificateProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificateProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{caId}},\n            \"name\": \"{{caName}}\"\n          },\n          \"reference\": \"{{caName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificationAuthority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"RANDOM\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernameGenMethod\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"postman-\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePrefix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePostfix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"boolean\",\n          \"data\": false\n        }\n      ],\n      \"contentType\": \"boolean\",\n      \"name\": \"data_sendNotifications\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"request\": \"{{approvalCsrBase64}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 202\", function () { pm.response.to.have.status(202); });\npm.environment.set(\"approvalMeta\", JSON.stringify(pm.response.json().meta));"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Issue status",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v3/authorityProvider/certificates/issue/status",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v3",
+                "authorityProvider",
+                "certificates",
+                "issue",
+                "status"
+              ]
+            },
+            "description": "inProgress until the request is approved in EJBCA (README: how to approve with curl), then completed with the certificate. Saves approvedMeta and approvalCertificateBase64 when completed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"authorityAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{ejbcaUrl}}\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_ejbcaUrl\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": {\n              \"content\": \"{{clientKeystoreBase64}}\",\n              \"keyStoreType\": \"PKCS12\",\n              \"password\": \"{{clientKeystorePassword}}\",\n              \"type\": \"keyStore\"\n            },\n            \"name\": \"ks\",\n            \"resource\": \"secrets\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_clientKeystore\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": \"{{trustedCertificateBase64}}\",\n            \"name\": \"ca\",\n            \"resource\": \"certificates\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_trustedCertificates\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"raProfileAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{endEntityProfileId}},\n            \"name\": \"{{endEntityProfileName}}\"\n          },\n          \"reference\": \"{{endEntityProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_endEntityProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{approvalCertificateProfileId}},\n            \"name\": \"{{approvalCertificateProfileName}}\"\n          },\n          \"reference\": \"{{approvalCertificateProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificateProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{caId}},\n            \"name\": \"{{caName}}\"\n          },\n          \"reference\": \"{{caName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificationAuthority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"RANDOM\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernameGenMethod\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"postman-\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePrefix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePostfix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"boolean\",\n          \"data\": false\n        }\n      ],\n      \"contentType\": \"boolean\",\n      \"name\": \"data_sendNotifications\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"meta\": {{approvalMeta}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });\nvar json = pm.response.json();\npm.test(\"status is known\", function () { pm.expect([\"inProgress\",\"completed\",\"failed\"]).to.include(json.status); });\nif (json.status === \"completed\") { pm.environment.set(\"approvedMeta\", JSON.stringify(json.meta)); pm.environment.set(\"approvalCertificateBase64\", json.certificateData); }"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revoke (approval profile)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v3/authorityProvider/certificates/revoke",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v3",
+                "authorityProvider",
+                "certificates",
+                "revoke"
+              ]
+            },
+            "description": "Revocation on the approval profile also waits for an approval: 202. Saves revokeMeta. Send after the issue status completed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"authorityAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{ejbcaUrl}}\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_ejbcaUrl\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": {\n              \"content\": \"{{clientKeystoreBase64}}\",\n              \"keyStoreType\": \"PKCS12\",\n              \"password\": \"{{clientKeystorePassword}}\",\n              \"type\": \"keyStore\"\n            },\n            \"name\": \"ks\",\n            \"resource\": \"secrets\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_clientKeystore\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": \"{{trustedCertificateBase64}}\",\n            \"name\": \"ca\",\n            \"resource\": \"certificates\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_trustedCertificates\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"certificate\": \"{{approvalCertificateBase64}}\",\n  \"raProfileAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{endEntityProfileId}},\n            \"name\": \"{{endEntityProfileName}}\"\n          },\n          \"reference\": \"{{endEntityProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_endEntityProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{approvalCertificateProfileId}},\n            \"name\": \"{{approvalCertificateProfileName}}\"\n          },\n          \"reference\": \"{{approvalCertificateProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificateProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{caId}},\n            \"name\": \"{{caName}}\"\n          },\n          \"reference\": \"{{caName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificationAuthority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"RANDOM\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernameGenMethod\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"postman-\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePrefix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePostfix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"boolean\",\n          \"data\": false\n        }\n      ],\n      \"contentType\": \"boolean\",\n      \"name\": \"data_sendNotifications\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"reason\": \"keyCompromise\",\n  \"meta\": {{approvedMeta}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 202\", function () { pm.response.to.have.status(202); });\npm.environment.set(\"revokeMeta\", JSON.stringify(pm.response.json().meta));"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revoke status",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v3/authorityProvider/certificates/revoke/status",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v3",
+                "authorityProvider",
+                "certificates",
+                "revoke",
+                "status"
+              ]
+            },
+            "description": "inProgress until the revocation is approved in EJBCA, then completed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"authorityAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{ejbcaUrl}}\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_ejbcaUrl\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": {\n              \"content\": \"{{clientKeystoreBase64}}\",\n              \"keyStoreType\": \"PKCS12\",\n              \"password\": \"{{clientKeystorePassword}}\",\n              \"type\": \"keyStore\"\n            },\n            \"name\": \"ks\",\n            \"resource\": \"secrets\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_clientKeystore\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": \"{{trustedCertificateBase64}}\",\n            \"name\": \"ca\",\n            \"resource\": \"certificates\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_trustedCertificates\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"raProfileAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{endEntityProfileId}},\n            \"name\": \"{{endEntityProfileName}}\"\n          },\n          \"reference\": \"{{endEntityProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_endEntityProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{approvalCertificateProfileId}},\n            \"name\": \"{{approvalCertificateProfileName}}\"\n          },\n          \"reference\": \"{{approvalCertificateProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificateProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{caId}},\n            \"name\": \"{{caName}}\"\n          },\n          \"reference\": \"{{caName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificationAuthority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"RANDOM\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernameGenMethod\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"postman-\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePrefix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePostfix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"boolean\",\n          \"data\": false\n        }\n      ],\n      \"contentType\": \"boolean\",\n      \"name\": \"data_sendNotifications\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"meta\": {{revokeMeta}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });\npm.test(\"status is known\", function () { pm.expect([\"inProgress\",\"completed\",\"failed\"]).to.include(pm.response.json().status); });"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Issue cancel (refused)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v3/authorityProvider/certificates/issue/cancel",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v3",
+                "authorityProvider",
+                "certificates",
+                "issue",
+                "cancel"
+              ]
+            },
+            "description": "An EJBCA approval cannot be cancelled by the connector: 422 CANCEL_REFUSED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"authorityAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{ejbcaUrl}}\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_ejbcaUrl\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": {\n              \"content\": \"{{clientKeystoreBase64}}\",\n              \"keyStoreType\": \"PKCS12\",\n              \"password\": \"{{clientKeystorePassword}}\",\n              \"type\": \"keyStore\"\n            },\n            \"name\": \"ks\",\n            \"resource\": \"secrets\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_clientKeystore\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"content\": \"{{trustedCertificateBase64}}\",\n            \"name\": \"ca\",\n            \"resource\": \"certificates\",\n            \"uuid\": \"\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_trustedCertificates\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"raProfileAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{endEntityProfileId}},\n            \"name\": \"{{endEntityProfileName}}\"\n          },\n          \"reference\": \"{{endEntityProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_endEntityProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{approvalCertificateProfileId}},\n            \"name\": \"{{approvalCertificateProfileName}}\"\n          },\n          \"reference\": \"{{approvalCertificateProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificateProfile\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{caId}},\n            \"name\": \"{{caName}}\"\n          },\n          \"reference\": \"{{caName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_certificationAuthority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"RANDOM\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernameGenMethod\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"postman-\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePrefix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"\"\n        }\n      ],\n      \"contentType\": \"string\",\n      \"name\": \"data_usernamePostfix\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"boolean\",\n          \"data\": false\n        }\n      ],\n      \"contentType\": \"boolean\",\n      \"name\": \"data_sendNotifications\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"meta\": {{approvalMeta}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 422\", function () { pm.response.to.have.status(422); });\npm.test(\"cancel refused\", function () { pm.expect(pm.response.json().errorCode).to.eql(\"CANCEL_REFUSED\"); });"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Discovery",
+      "description": "A run over the certificates of {{certificateProfileName}}. Send results until more is false.",
+      "item": [
+        {
+          "name": "Discovery attributes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{connectorUrl}}/v2/discoveryProvider/attributes",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v2",
+                "discoveryProvider",
+                "attributes"
+              ]
+            },
+            "description": "Attributes of a discovery run: authority, CAs, end entity profiles, certificate profiles, statuses, issued after."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Callback: discovery certificate profiles",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v2/attributes/callback",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v2",
+                "attributes",
+                "callback"
+              ]
+            },
+            "description": "Certificate profiles of the picked authority.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"attributeName\": \"data_discovery_certificateProfiles\",\n  \"attributeUuid\": \"ad3c050b-9e7a-4f20-88b2-3037072e6c00\",\n  \"connectorInterface\": \"discovery\",\n  \"currentAttributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"attributes\": [\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"string\",\n                    \"data\": \"{{ejbcaUrl}}\"\n                  }\n                ],\n                \"contentType\": \"string\",\n                \"label\": \"data_ejbcaUrl\",\n                \"name\": \"data_ejbcaUrl\",\n                \"type\": \"data\",\n                \"uuid\": \"4ff00ea0-74e8-44d4-b3d7-77f6b366e6aa\",\n                \"version\": \"v3\"\n              },\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"resource\",\n                    \"data\": {\n                      \"content\": {\n                        \"content\": \"{{clientKeystoreBase64}}\",\n                        \"keyStoreType\": \"PKCS12\",\n                        \"password\": \"{{clientKeystorePassword}}\",\n                        \"type\": \"keyStore\"\n                      },\n                      \"name\": \"ks\",\n                      \"resource\": \"secrets\",\n                      \"uuid\": \"\"\n                    }\n                  }\n                ],\n                \"contentType\": \"resource\",\n                \"label\": \"data_clientKeystore\",\n                \"name\": \"data_clientKeystore\",\n                \"type\": \"data\",\n                \"uuid\": \"5a963fbd-ce8e-4600-bcc7-ba9fde22f44f\",\n                \"version\": \"v3\"\n              },\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"resource\",\n                    \"data\": {\n                      \"content\": \"{{trustedCertificateBase64}}\",\n                      \"name\": \"ca\",\n                      \"resource\": \"certificates\",\n                      \"uuid\": \"\"\n                    }\n                  }\n                ],\n                \"contentType\": \"resource\",\n                \"label\": \"data_trustedCertificates\",\n                \"name\": \"data_trustedCertificates\",\n                \"type\": \"data\",\n                \"uuid\": \"9b6238b2-7597-4205-bf8e-b39ddb40bf7e\",\n                \"version\": \"v3\"\n              }\n            ],\n            \"name\": \"EJBCA\",\n            \"resource\": \"authorities\",\n            \"uuid\": \"00000000-0000-4000-8000-000000000001\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_discovery_authority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"interfaceVersion\": \"v2\",\n  \"contextAttributes\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });\npm.test(\"lists options\", function () { pm.expect(pm.response.json().content.length).to.be.above(0); });"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Initiate (full)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v2/discoveryProvider/discoveries/initiate",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v2",
+                "discoveryProvider",
+                "discoveries",
+                "initiate"
+              ]
+            },
+            "description": "Starts a full run with a new run id. Saves discoveryCheckpoint and resets discoveryAfterSequence.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"attributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"attributes\": [\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"string\",\n                    \"data\": \"{{ejbcaUrl}}\"\n                  }\n                ],\n                \"contentType\": \"string\",\n                \"label\": \"data_ejbcaUrl\",\n                \"name\": \"data_ejbcaUrl\",\n                \"type\": \"data\",\n                \"uuid\": \"4ff00ea0-74e8-44d4-b3d7-77f6b366e6aa\",\n                \"version\": \"v3\"\n              },\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"resource\",\n                    \"data\": {\n                      \"content\": {\n                        \"content\": \"{{clientKeystoreBase64}}\",\n                        \"keyStoreType\": \"PKCS12\",\n                        \"password\": \"{{clientKeystorePassword}}\",\n                        \"type\": \"keyStore\"\n                      },\n                      \"name\": \"ks\",\n                      \"resource\": \"secrets\",\n                      \"uuid\": \"\"\n                    }\n                  }\n                ],\n                \"contentType\": \"resource\",\n                \"label\": \"data_clientKeystore\",\n                \"name\": \"data_clientKeystore\",\n                \"type\": \"data\",\n                \"uuid\": \"5a963fbd-ce8e-4600-bcc7-ba9fde22f44f\",\n                \"version\": \"v3\"\n              },\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"resource\",\n                    \"data\": {\n                      \"content\": \"{{trustedCertificateBase64}}\",\n                      \"name\": \"ca\",\n                      \"resource\": \"certificates\",\n                      \"uuid\": \"\"\n                    }\n                  }\n                ],\n                \"contentType\": \"resource\",\n                \"label\": \"data_trustedCertificates\",\n                \"name\": \"data_trustedCertificates\",\n                \"type\": \"data\",\n                \"uuid\": \"9b6238b2-7597-4205-bf8e-b39ddb40bf7e\",\n                \"version\": \"v3\"\n              }\n            ],\n            \"name\": \"EJBCA\",\n            \"resource\": \"authorities\",\n            \"uuid\": \"00000000-0000-4000-8000-000000000001\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_discovery_authority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{certificateProfileId}},\n            \"name\": \"{{certificateProfileName}}\"\n          },\n          \"reference\": \"{{certificateProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_discovery_certificateProfiles\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"deliveryModes\": [\n    \"checkpointed\"\n  ],\n  \"resources\": [\n    \"certificates\"\n  ],\n  \"runId\": \"{{discoveryRunId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.environment.set(\"discoveryRunId\", pm.variables.replaceIn(\"{{$guid}}\"));\npm.environment.set(\"discoveryCheckpoint\", \"[]\");\npm.environment.set(\"discoveryAfterSequence\", \"0\");"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is one of (200, 202)\", function () { pm.expect([200, 202]).to.include(pm.response.code); });\npm.environment.set(\"discoveryCheckpoint\", JSON.stringify(pm.response.json().checkpoint || []));\npm.environment.set(\"discoveryAfterSequence\", \"0\");"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Initiate (since time)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v2/discoveryProvider/discoveries/initiate",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v2",
+                "discoveryProvider",
+                "discoveries",
+                "initiate"
+              ]
+            },
+            "description": "Starts an incremental run for certificates changed since {{discoverSince}} (RFC 3339).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"attributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"attributes\": [\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"string\",\n                    \"data\": \"{{ejbcaUrl}}\"\n                  }\n                ],\n                \"contentType\": \"string\",\n                \"label\": \"data_ejbcaUrl\",\n                \"name\": \"data_ejbcaUrl\",\n                \"type\": \"data\",\n                \"uuid\": \"4ff00ea0-74e8-44d4-b3d7-77f6b366e6aa\",\n                \"version\": \"v3\"\n              },\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"resource\",\n                    \"data\": {\n                      \"content\": {\n                        \"content\": \"{{clientKeystoreBase64}}\",\n                        \"keyStoreType\": \"PKCS12\",\n                        \"password\": \"{{clientKeystorePassword}}\",\n                        \"type\": \"keyStore\"\n                      },\n                      \"name\": \"ks\",\n                      \"resource\": \"secrets\",\n                      \"uuid\": \"\"\n                    }\n                  }\n                ],\n                \"contentType\": \"resource\",\n                \"label\": \"data_clientKeystore\",\n                \"name\": \"data_clientKeystore\",\n                \"type\": \"data\",\n                \"uuid\": \"5a963fbd-ce8e-4600-bcc7-ba9fde22f44f\",\n                \"version\": \"v3\"\n              },\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"resource\",\n                    \"data\": {\n                      \"content\": \"{{trustedCertificateBase64}}\",\n                      \"name\": \"ca\",\n                      \"resource\": \"certificates\",\n                      \"uuid\": \"\"\n                    }\n                  }\n                ],\n                \"contentType\": \"resource\",\n                \"label\": \"data_trustedCertificates\",\n                \"name\": \"data_trustedCertificates\",\n                \"type\": \"data\",\n                \"uuid\": \"9b6238b2-7597-4205-bf8e-b39ddb40bf7e\",\n                \"version\": \"v3\"\n              }\n            ],\n            \"name\": \"EJBCA\",\n            \"resource\": \"authorities\",\n            \"uuid\": \"00000000-0000-4000-8000-000000000001\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_discovery_authority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{certificateProfileId}},\n            \"name\": \"{{certificateProfileName}}\"\n          },\n          \"reference\": \"{{certificateProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_discovery_certificateProfiles\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"deliveryModes\": [\n    \"checkpointed\"\n  ],\n  \"discoverSince\": \"{{discoverSince}}\",\n  \"resources\": [\n    \"certificates\"\n  ],\n  \"runId\": \"{{discoveryRunId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.environment.set(\"discoveryRunId\", pm.variables.replaceIn(\"{{$guid}}\"));\npm.environment.set(\"discoveryCheckpoint\", \"[]\");\npm.environment.set(\"discoveryAfterSequence\", \"0\");"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is one of (200, 202)\", function () { pm.expect([200, 202]).to.include(pm.response.code); });\npm.environment.set(\"discoveryCheckpoint\", JSON.stringify(pm.response.json().checkpoint || []));\npm.environment.set(\"discoveryAfterSequence\", \"0\");"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Results",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v2/discoveryProvider/discoveries/results",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v2",
+                "discoveryProvider",
+                "discoveries",
+                "results"
+              ]
+            },
+            "description": "One page of results after discoveryAfterSequence. Send again until more is false; saves discoveryCheckpoint and discoveryAfterSequence.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"afterSequence\": {{discoveryAfterSequence}},\n  \"attributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"attributes\": [\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"string\",\n                    \"data\": \"{{ejbcaUrl}}\"\n                  }\n                ],\n                \"contentType\": \"string\",\n                \"label\": \"data_ejbcaUrl\",\n                \"name\": \"data_ejbcaUrl\",\n                \"type\": \"data\",\n                \"uuid\": \"4ff00ea0-74e8-44d4-b3d7-77f6b366e6aa\",\n                \"version\": \"v3\"\n              },\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"resource\",\n                    \"data\": {\n                      \"content\": {\n                        \"content\": \"{{clientKeystoreBase64}}\",\n                        \"keyStoreType\": \"PKCS12\",\n                        \"password\": \"{{clientKeystorePassword}}\",\n                        \"type\": \"keyStore\"\n                      },\n                      \"name\": \"ks\",\n                      \"resource\": \"secrets\",\n                      \"uuid\": \"\"\n                    }\n                  }\n                ],\n                \"contentType\": \"resource\",\n                \"label\": \"data_clientKeystore\",\n                \"name\": \"data_clientKeystore\",\n                \"type\": \"data\",\n                \"uuid\": \"5a963fbd-ce8e-4600-bcc7-ba9fde22f44f\",\n                \"version\": \"v3\"\n              },\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"resource\",\n                    \"data\": {\n                      \"content\": \"{{trustedCertificateBase64}}\",\n                      \"name\": \"ca\",\n                      \"resource\": \"certificates\",\n                      \"uuid\": \"\"\n                    }\n                  }\n                ],\n                \"contentType\": \"resource\",\n                \"label\": \"data_trustedCertificates\",\n                \"name\": \"data_trustedCertificates\",\n                \"type\": \"data\",\n                \"uuid\": \"9b6238b2-7597-4205-bf8e-b39ddb40bf7e\",\n                \"version\": \"v3\"\n              }\n            ],\n            \"name\": \"EJBCA\",\n            \"resource\": \"authorities\",\n            \"uuid\": \"00000000-0000-4000-8000-000000000001\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_discovery_authority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{certificateProfileId}},\n            \"name\": \"{{certificateProfileName}}\"\n          },\n          \"reference\": \"{{certificateProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_discovery_certificateProfiles\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"deliveryModes\": [\n    \"checkpointed\"\n  ],\n  \"maxItems\": {{discoveryMaxItems}},\n  \"resources\": [\n    \"certificates\"\n  ],\n  \"runId\": \"{{discoveryRunId}}\",\n  \"checkpoint\": {{discoveryCheckpoint}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });\nvar json = pm.response.json();\npm.environment.set(\"discoveryCheckpoint\", JSON.stringify(json.checkpoint || []));\npm.environment.set(\"discoveryAfterSequence\", String(json.highestSequence));\npm.test(\"page returned\", function () { pm.expect(json.items).to.be.an(\"array\"); });"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Status",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v2/discoveryProvider/discoveries/status",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v2",
+                "discoveryProvider",
+                "discoveries",
+                "status"
+              ]
+            },
+            "description": "Progress of the run.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"attributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"attributes\": [\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"string\",\n                    \"data\": \"{{ejbcaUrl}}\"\n                  }\n                ],\n                \"contentType\": \"string\",\n                \"label\": \"data_ejbcaUrl\",\n                \"name\": \"data_ejbcaUrl\",\n                \"type\": \"data\",\n                \"uuid\": \"4ff00ea0-74e8-44d4-b3d7-77f6b366e6aa\",\n                \"version\": \"v3\"\n              },\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"resource\",\n                    \"data\": {\n                      \"content\": {\n                        \"content\": \"{{clientKeystoreBase64}}\",\n                        \"keyStoreType\": \"PKCS12\",\n                        \"password\": \"{{clientKeystorePassword}}\",\n                        \"type\": \"keyStore\"\n                      },\n                      \"name\": \"ks\",\n                      \"resource\": \"secrets\",\n                      \"uuid\": \"\"\n                    }\n                  }\n                ],\n                \"contentType\": \"resource\",\n                \"label\": \"data_clientKeystore\",\n                \"name\": \"data_clientKeystore\",\n                \"type\": \"data\",\n                \"uuid\": \"5a963fbd-ce8e-4600-bcc7-ba9fde22f44f\",\n                \"version\": \"v3\"\n              },\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"resource\",\n                    \"data\": {\n                      \"content\": \"{{trustedCertificateBase64}}\",\n                      \"name\": \"ca\",\n                      \"resource\": \"certificates\",\n                      \"uuid\": \"\"\n                    }\n                  }\n                ],\n                \"contentType\": \"resource\",\n                \"label\": \"data_trustedCertificates\",\n                \"name\": \"data_trustedCertificates\",\n                \"type\": \"data\",\n                \"uuid\": \"9b6238b2-7597-4205-bf8e-b39ddb40bf7e\",\n                \"version\": \"v3\"\n              }\n            ],\n            \"name\": \"EJBCA\",\n            \"resource\": \"authorities\",\n            \"uuid\": \"00000000-0000-4000-8000-000000000001\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_discovery_authority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{certificateProfileId}},\n            \"name\": \"{{certificateProfileName}}\"\n          },\n          \"reference\": \"{{certificateProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_discovery_certificateProfiles\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"deliveryModes\": [\n    \"checkpointed\"\n  ],\n  \"resources\": [\n    \"certificates\"\n  ],\n  \"runId\": \"{{discoveryRunId}}\",\n  \"checkpoint\": {{discoveryCheckpoint}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stop",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v2/discoveryProvider/discoveries/stop",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v2",
+                "discoveryProvider",
+                "discoveries",
+                "stop"
+              ]
+            },
+            "description": "Stops a run that has not completed; the checkpoint stays. A run that has completed answers 422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"attributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"attributes\": [\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"string\",\n                    \"data\": \"{{ejbcaUrl}}\"\n                  }\n                ],\n                \"contentType\": \"string\",\n                \"label\": \"data_ejbcaUrl\",\n                \"name\": \"data_ejbcaUrl\",\n                \"type\": \"data\",\n                \"uuid\": \"4ff00ea0-74e8-44d4-b3d7-77f6b366e6aa\",\n                \"version\": \"v3\"\n              },\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"resource\",\n                    \"data\": {\n                      \"content\": {\n                        \"content\": \"{{clientKeystoreBase64}}\",\n                        \"keyStoreType\": \"PKCS12\",\n                        \"password\": \"{{clientKeystorePassword}}\",\n                        \"type\": \"keyStore\"\n                      },\n                      \"name\": \"ks\",\n                      \"resource\": \"secrets\",\n                      \"uuid\": \"\"\n                    }\n                  }\n                ],\n                \"contentType\": \"resource\",\n                \"label\": \"data_clientKeystore\",\n                \"name\": \"data_clientKeystore\",\n                \"type\": \"data\",\n                \"uuid\": \"5a963fbd-ce8e-4600-bcc7-ba9fde22f44f\",\n                \"version\": \"v3\"\n              },\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"resource\",\n                    \"data\": {\n                      \"content\": \"{{trustedCertificateBase64}}\",\n                      \"name\": \"ca\",\n                      \"resource\": \"certificates\",\n                      \"uuid\": \"\"\n                    }\n                  }\n                ],\n                \"contentType\": \"resource\",\n                \"label\": \"data_trustedCertificates\",\n                \"name\": \"data_trustedCertificates\",\n                \"type\": \"data\",\n                \"uuid\": \"9b6238b2-7597-4205-bf8e-b39ddb40bf7e\",\n                \"version\": \"v3\"\n              }\n            ],\n            \"name\": \"EJBCA\",\n            \"resource\": \"authorities\",\n            \"uuid\": \"00000000-0000-4000-8000-000000000001\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_discovery_authority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{certificateProfileId}},\n            \"name\": \"{{certificateProfileName}}\"\n          },\n          \"reference\": \"{{certificateProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_discovery_certificateProfiles\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"deliveryModes\": [\n    \"checkpointed\"\n  ],\n  \"resources\": [\n    \"certificates\"\n  ],\n  \"runId\": \"{{discoveryRunId}}\",\n  \"checkpoint\": {{discoveryCheckpoint}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is one of (200, 422)\", function () { pm.expect([200, 422]).to.include(pm.response.code); });"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resume",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v2/discoveryProvider/discoveries/resume",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v2",
+                "discoveryProvider",
+                "discoveries",
+                "resume"
+              ]
+            },
+            "description": "Resumes a stopped run from its checkpoint. A run that has completed answers 422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"attributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"attributes\": [\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"string\",\n                    \"data\": \"{{ejbcaUrl}}\"\n                  }\n                ],\n                \"contentType\": \"string\",\n                \"label\": \"data_ejbcaUrl\",\n                \"name\": \"data_ejbcaUrl\",\n                \"type\": \"data\",\n                \"uuid\": \"4ff00ea0-74e8-44d4-b3d7-77f6b366e6aa\",\n                \"version\": \"v3\"\n              },\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"resource\",\n                    \"data\": {\n                      \"content\": {\n                        \"content\": \"{{clientKeystoreBase64}}\",\n                        \"keyStoreType\": \"PKCS12\",\n                        \"password\": \"{{clientKeystorePassword}}\",\n                        \"type\": \"keyStore\"\n                      },\n                      \"name\": \"ks\",\n                      \"resource\": \"secrets\",\n                      \"uuid\": \"\"\n                    }\n                  }\n                ],\n                \"contentType\": \"resource\",\n                \"label\": \"data_clientKeystore\",\n                \"name\": \"data_clientKeystore\",\n                \"type\": \"data\",\n                \"uuid\": \"5a963fbd-ce8e-4600-bcc7-ba9fde22f44f\",\n                \"version\": \"v3\"\n              },\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"resource\",\n                    \"data\": {\n                      \"content\": \"{{trustedCertificateBase64}}\",\n                      \"name\": \"ca\",\n                      \"resource\": \"certificates\",\n                      \"uuid\": \"\"\n                    }\n                  }\n                ],\n                \"contentType\": \"resource\",\n                \"label\": \"data_trustedCertificates\",\n                \"name\": \"data_trustedCertificates\",\n                \"type\": \"data\",\n                \"uuid\": \"9b6238b2-7597-4205-bf8e-b39ddb40bf7e\",\n                \"version\": \"v3\"\n              }\n            ],\n            \"name\": \"EJBCA\",\n            \"resource\": \"authorities\",\n            \"uuid\": \"00000000-0000-4000-8000-000000000001\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_discovery_authority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{certificateProfileId}},\n            \"name\": \"{{certificateProfileName}}\"\n          },\n          \"reference\": \"{{certificateProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_discovery_certificateProfiles\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"deliveryModes\": [\n    \"checkpointed\"\n  ],\n  \"resources\": [\n    \"certificates\"\n  ],\n  \"runId\": \"{{discoveryRunId}}\",\n  \"checkpoint\": {{discoveryCheckpoint}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is one of (200, 202, 422)\", function () { pm.expect([200, 202, 422]).to.include(pm.response.code); });"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v2/discoveryProvider/discoveries/cancel",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v2",
+                "discoveryProvider",
+                "discoveries",
+                "cancel"
+              ]
+            },
+            "description": "Cancels the run.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"attributes\": [\n    {\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"attributes\": [\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"string\",\n                    \"data\": \"{{ejbcaUrl}}\"\n                  }\n                ],\n                \"contentType\": \"string\",\n                \"label\": \"data_ejbcaUrl\",\n                \"name\": \"data_ejbcaUrl\",\n                \"type\": \"data\",\n                \"uuid\": \"4ff00ea0-74e8-44d4-b3d7-77f6b366e6aa\",\n                \"version\": \"v3\"\n              },\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"resource\",\n                    \"data\": {\n                      \"content\": {\n                        \"content\": \"{{clientKeystoreBase64}}\",\n                        \"keyStoreType\": \"PKCS12\",\n                        \"password\": \"{{clientKeystorePassword}}\",\n                        \"type\": \"keyStore\"\n                      },\n                      \"name\": \"ks\",\n                      \"resource\": \"secrets\",\n                      \"uuid\": \"\"\n                    }\n                  }\n                ],\n                \"contentType\": \"resource\",\n                \"label\": \"data_clientKeystore\",\n                \"name\": \"data_clientKeystore\",\n                \"type\": \"data\",\n                \"uuid\": \"5a963fbd-ce8e-4600-bcc7-ba9fde22f44f\",\n                \"version\": \"v3\"\n              },\n              {\n                \"content\": [\n                  {\n                    \"contentType\": \"resource\",\n                    \"data\": {\n                      \"content\": \"{{trustedCertificateBase64}}\",\n                      \"name\": \"ca\",\n                      \"resource\": \"certificates\",\n                      \"uuid\": \"\"\n                    }\n                  }\n                ],\n                \"contentType\": \"resource\",\n                \"label\": \"data_trustedCertificates\",\n                \"name\": \"data_trustedCertificates\",\n                \"type\": \"data\",\n                \"uuid\": \"9b6238b2-7597-4205-bf8e-b39ddb40bf7e\",\n                \"version\": \"v3\"\n              }\n            ],\n            \"name\": \"EJBCA\",\n            \"resource\": \"authorities\",\n            \"uuid\": \"00000000-0000-4000-8000-000000000001\"\n          }\n        }\n      ],\n      \"contentType\": \"resource\",\n      \"name\": \"data_discovery_authority\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    },\n    {\n      \"content\": [\n        {\n          \"contentType\": \"object\",\n          \"data\": {\n            \"id\": {{certificateProfileId}},\n            \"name\": \"{{certificateProfileName}}\"\n          },\n          \"reference\": \"{{certificateProfileName}}\"\n        }\n      ],\n      \"contentType\": \"object\",\n      \"name\": \"data_discovery_certificateProfiles\",\n      \"uuid\": \"\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"deliveryModes\": [\n    \"checkpointed\"\n  ],\n  \"resources\": [\n    \"certificates\"\n  ],\n  \"runId\": \"{{discoveryRunId}}\",\n  \"checkpoint\": {{discoveryCheckpoint}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": "pm.test(\"status is one of (200, 204)\", function () { pm.expect([200, 204]).to.include(pm.response.code); });"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

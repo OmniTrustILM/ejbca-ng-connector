@@ -1,0 +1,26 @@
+name: Connector conformance
+
+# Holds this connector repository to a version of the connector standard by
+# calling the shared workflow in OmniTrustILM/.github. Kept in sync by the
+# repo-template-sync workflow (template set "connector").
+#
+# The mode and version pins below are owned by the org template and change for
+# all enrolled repositories through the sync; a repository does not edit them.
+# report mode lists findings in the job summary and never fails on them.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    uses: OmniTrustILM/.github/.github/workflows/connector-conformance.yml@main
+    with:
+      rules-version: "1.0.0"
+      check-version: "1.0.0"
+      mode: report

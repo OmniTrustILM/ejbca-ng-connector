@@ -1,0 +1,16 @@
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <soap:Fault>
+      <faultcode>soap:Server</faultcode>
+      <faultstring>Field CN value internal-only is not valid.</faultstring>
+      <detail>
+        <ns2:EjbcaException xmlns:ns2="http://ws.protocol.core.ejbca.org/">
+          <errorCode>
+            <internalErrorCode>FIELD_VALUE_NOT_VALID</internalErrorCode>
+          </errorCode>
+          <message>Field CN value internal-only is not valid.</message>
+        </ns2:EjbcaException>
+      </detail>
+    </soap:Fault>
+  </soap:Body>
+</soap:Envelope>

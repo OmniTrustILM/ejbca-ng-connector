@@ -1,0 +1,13 @@
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <soap:Fault>
+      <faultcode>soap:Server</faultcode>
+      <faultstring>Approval request -123456789 has expired.</faultstring>
+      <detail>
+        <ns2:ApprovalRequestExpiredException xmlns:ns2="http://ws.protocol.core.ejbca.org/">
+          <message>Approval request -123456789 has expired.</message>
+        </ns2:ApprovalRequestExpiredException>
+      </detail>
+    </soap:Fault>
+  </soap:Body>
+</soap:Envelope>

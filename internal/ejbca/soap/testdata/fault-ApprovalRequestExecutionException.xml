@@ -1,0 +1,13 @@
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <soap:Fault>
+      <faultcode>soap:Server</faultcode>
+      <faultstring>Approval request with id -123456789 could not be executed.</faultstring>
+      <detail>
+        <ns2:ApprovalRequestExecutionException xmlns:ns2="http://ws.protocol.core.ejbca.org/">
+          <message>Approval request with id -123456789 could not be executed.</message>
+        </ns2:ApprovalRequestExecutionException>
+      </detail>
+    </soap:Fault>
+  </soap:Body>
+</soap:Envelope>
