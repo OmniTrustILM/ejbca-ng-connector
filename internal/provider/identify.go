@@ -82,15 +82,12 @@ func identify(ctx context.Context, clients *ejbca.Clients, cert identified, ra a
 		err      error
 	)
 	if cert.serial != nil {
-		var found []rest.Certificate
-		found, err = clients.REST.SearchBySerial(ctx, searchSerial(cert.serial), ra.CA.Name)
-		if err == nil {
-			username, matched = match(ctx, found, cert, ra)
-		}
+		username, matched, err = search(ctx, clients.REST, cert, ra,
+			rest.SearchQuery{Query: searchSerial(cert.serial), CAs: []string{ra.CA.Name}})
 	} else {
 		username, matched, err = searchHolder(ctx, clients.REST, cert, ra)
 	}
-	if p := holderProblem(err); p != nil {
+	if p := searchProblem(err); p != nil {
 		return "", p
 	}
 	if err != nil {

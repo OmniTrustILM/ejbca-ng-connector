@@ -25,42 +25,6 @@ var liveCertificate = rest.Certificate{
 	Base64Cert: "TUlJQjREQ0NBWWFnQXdJQkFnSVVmaENITDVxR2dRS25hTEEyOGQzWGxSNklLWjB3Q2dZSUtvWkl6ajBFQXdJdwpPREViTUJrR0ExVUVBd3dTU1V4TklFbHVkR1ZuY21GMGFXOXVJRU5CTVJrd0Z3WURWUVFLREJCSmJuUmxaM0poCmRHbHZiaUJVWlhOME1CNFhEVEkyTVRJeE5ESXdOVEV6TUZvWERUSTRNVEl4TXpJd05URXlPVm93SnpFWU1CWUcKQTFVRUF3d1BhWFF0WTJGd0xXTmtaREZrTURobU1Rc3dDUVlEVlFRR0V3SkRXakJaTUJNR0J5cUdTTTQ5QWdFRwpDQ3FHU000OUF3RUhBMElBQkpMSzlWbUphb2FNckpOVWY4ejR5TUlRUkgxczJkSWtRemV0MDRQSXVVMlpzSC9TCmVWcDg0anQyZlJ1bjJBS2tXcUl3T0NmQzY1SXRTM015TTFaeExuMmpmekI5TUF3R0ExVWRFd0VCL3dRQ01BQXcKSHdZRFZSMGpCQmd3Rm9BVTlBaWlEQW9wTmRGSmlyYnY4MlEyRXkzc212a3dIUVlEVlIwbEJCWXdGQVlJS3dZQgpCUVVIQXdJR0NDc0dBUVVGQndNRU1CMEdBMVVkRGdRV0JCUXVnK1E0dlhFdDg4OWE3cGwrRFI2d09UejR3VEFPCkJnTlZIUThCQWY4RUJBTUNCc0F3Q2dZSUtvWkl6ajBFQXdJRFNBQXdSUUlnSlZSWFN4aHlRMk9CSElMcEJPRXUKTEZlZys4TWZhV29WanlyU3NDRVBvaWNDSVFDTzdzckNsUjNseS9HN25LSWhPQnVIeVJXM0RaaHpXVVhBcGdKRwpHK25aNkE9PQ==",
 }
 
-func TestSearchBySerial(t *testing.T) {
-	answer, err := os.ReadFile("testdata/search-response.json")
-	require.NoError(t, err)
-	var body []byte
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, http.MethodPost, r.Method)
-		assert.Equal(t, "/base/v2/certificate/search", r.URL.Path)
-		body, _ = io.ReadAll(r.Body)
-		_, _ = w.Write(answer)
-	}))
-	defer srv.Close()
-
-	got, err := rest.New(srv.Client(), srv.URL+"/base").SearchBySerial(context.Background(),
-		"7E10872F9A868102A768B036F1DDD7951E88299D", "ILMIssuingCA")
-	require.NoError(t, err)
-
-	assert.JSONEq(t, `{"criteria":[`+
-		`{"property":"QUERY","value":"7E10872F9A868102A768B036F1DDD7951E88299D","operation":"EQUAL"},`+
-		`{"property":"CA","value":"ILMIssuingCA","operation":"EQUAL"}],`+
-		`"pagination":{"page_size":10,"current_page":1}}`, string(body))
-	require.Len(t, got, 1)
-	assert.Equal(t, liveCertificate, got[0])
-}
-
-func TestSearchBySerial_ErrorStatus(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusBadRequest)
-	}))
-	defer srv.Close()
-
-	_, err := rest.New(srv.Client(), srv.URL).SearchBySerial(context.Background(), "01", "Unknown CA")
-	var se *rest.StatusError
-	require.ErrorAs(t, err, &se)
-	assert.Equal(t, http.StatusBadRequest, se.Status)
-}
-
 // searchServer answers every search with answer(n) (n counts requests from 1)
 // and records the request bodies.
 func searchServer(t *testing.T, answer func(n int, w http.ResponseWriter)) (*rest.Client, *[]string) {

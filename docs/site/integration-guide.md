@@ -284,11 +284,11 @@ status field, so the revocation status is only in the metadata of the certificat
   protocol in EJBCA.
 - **The discovery is refused and names the filters.** A filter names a CA, end entity profile or
   certificate profile that EJBCA does not know; pick the entries again from the lists.
-- **EJBCA changed the certificates of this holder while they were read; identify the certificate
-  again.** Identifying a CVC reads every certificate of its holder. EJBCA issued, removed or updated
-  certificates of the holder, for example revoking them, during every read. Identify again once
-  that is done.
-- **EJBCA holds certificates of this holder without certificate data, so the certificate cannot be
+- **The certificates EJBCA finds for this one changed while they were read; identify the certificate
+  again.** Identifying a certificate reads every certificate EJBCA finds for its serial number or, for
+  a CVC, its holder. EJBCA issued, removed or updated some of them during every read. Identify again
+  once that is done.
+- **EJBCA finds certificates without certificate data for this one, so the certificate cannot be
   identified.** EJBCA counts certificates whose certificate profile does not store certificate
   data, but does not return them, so the connector cannot tell whether one of them is the
   certificate. Such certificates cannot be identified; renew with the `ejbcaUsername` metadata

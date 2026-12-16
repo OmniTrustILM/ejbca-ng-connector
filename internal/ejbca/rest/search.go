@@ -15,10 +15,6 @@ const searchPath = "/v2/certificate/search"
 // searchTimeLayout is the date format of EJBCA search criteria.
 const searchTimeLayout = "2006-01-02T15:04:05Z"
 
-// searchPageSize bounds a search by serial number: one serial number names
-// one certificate per CA.
-const searchPageSize = 10
-
 // Certificate is one certificate of a search answer. Base64Cert holds the
 // Base64 of the Base64 DER.
 type Certificate struct {
@@ -62,24 +58,6 @@ type searchResponse struct {
 
 type paginationSummary struct {
 	TotalCerts *int64 `json:"total_certs"`
-}
-
-// SearchBySerial returns the certificates of the CA caName that EJBCA finds
-// for serialHex. The query also matches usernames and subjects equal to it,
-// so the caller picks the certificate it looks for.
-func (c *Client) SearchBySerial(ctx context.Context, serialHex, caName string) ([]Certificate, error) {
-	req := searchRequest{
-		Criteria: []searchCriterion{
-			{Property: "QUERY", Value: serialHex, Operation: "EQUAL"},
-			{Property: "CA", Value: caName, Operation: "EQUAL"},
-		},
-		Pagination: pagination{PageSize: searchPageSize, CurrentPage: 1},
-	}
-	var resp searchResponse
-	if err := c.Do(ctx, http.MethodPost, searchPath, req, &resp); err != nil {
-		return nil, err
-	}
-	return resp.Certificates, nil
 }
 
 // SearchQuery is a certificate search. Query, when set, is sent as a QUERY

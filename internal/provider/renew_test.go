@@ -207,14 +207,14 @@ func TestRenew_WithoutMetaIdentifiesFirst(t *testing.T) {
 }
 
 func TestRenew_WithoutMetaNotIdentified(t *testing.T) {
-	e, calls := enrollEnv(t, nil, nil)
+	e, calls := enrollEnv(t, nil, map[string]string{opSearch: searchAnswer(t)})
 	req := renewRequest(e, t, pkcs10(t, "renewed"))
 	req.Meta = nil
 	req.ExistingCertificate = base64.StdEncoding.EncodeToString(issue(t, "alice", nil, false).cert.Raw)
 
 	_, _, err := enrollProvider(t).Renew(context.Background(), req)
 	_ = requireProblem(t, err, http.StatusNotFound, "CERTIFICATE_NOT_FOUND")
-	assert.Equal(t, []string{opSearch}, ops(*calls))
+	assert.Equal(t, []string{opSearch, opSearch}, ops(*calls))
 }
 
 func TestRenew_WaitingForApproval(t *testing.T) {

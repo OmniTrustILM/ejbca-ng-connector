@@ -32,7 +32,8 @@ func searchHit(der []byte, username string, ra attr.RAProfile) rest.Certificate 
 // searchAnswer is a certificate search answer holding hits.
 func searchAnswer(t *testing.T, hits ...rest.Certificate) string {
 	t.Helper()
-	b, err := json.Marshal(map[string]any{"certificates": hits})
+	b, err := json.Marshal(map[string]any{"certificates": hits,
+		"pagination_summary": map[string]int{"total_certs": len(hits)}})
 	require.NoError(t, err)
 	return string(b)
 }
@@ -58,7 +59,8 @@ func TestIdentify_Match(t *testing.T) {
 	assert.JSONEq(t, fmt.Sprintf(`{"criteria":[`+
 		`{"property":"QUERY","value":"%s","operation":"EQUAL"},`+
 		`{"property":"CA","value":"Management CA","operation":"EQUAL"}],`+
-		`"pagination":{"page_size":10,"current_page":1}}`, searchSerial(cert.SerialNumber)), string((*calls)[0].raw))
+		`"pagination":{"page_size":100,"current_page":1},`+
+		`"sort":{"property":"UPDATE_TIME","operation":"ASC"}}`, searchSerial(cert.SerialNumber)), string((*calls)[0].raw))
 }
 
 func TestIdentify_SingleEncodedCertificate(t *testing.T) {
@@ -92,7 +94,7 @@ func TestIdentify_NoResult(t *testing.T) {
 		"empty search":   searchAnswer(t),
 		"other cert":     searchAnswer(t, searchHit(issue(t, "bob", nil, false).cert.Raw, "ee-bob", testRA)),
 		"not base64":     searchAnswer(t, rest.Certificate{Username: "ee-x", Base64Cert: "!!!"}),
-		"no certificate": `{"certificates":[{"username":"ee-x"}]}`,
+		"no certificate": `{"certificates":[{"username":"ee-x"}],"pagination_summary":{"total_certs":1}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			e, _ := enrollEnv(t, nil, map[string]string{opSearch: answer})
@@ -140,4 +142,18 @@ func TestIdentify_ShortSerialPadded(t *testing.T) {
 	_, err := enrollProvider(t).Identify(context.Background(), identifyRequest(e, t, cert.Raw))
 	require.NoError(t, err)
 	assert.Contains(t, string((*calls)[0].raw), `"value":"0000001A"`)
+}
+
+// TestIdentify_ManyMatches: EJBCA also finds the certificates of an end entity
+// named like the serial number, so the certificate can be on a later page.
+func TestIdentify_ManyMatches(t *testing.T) {
+	cert := issue(t, "alice", nil, false).cert.Raw
+	h := &holderSearch{}
+	for n := range 120 {
+		h.rows = append(h.rows, at(otherCVC(t, n), "ee-other", int64(n)))
+	}
+	h.rows = append(h.rows, at(cert, "ee-alice", 1000))
+	username, err := identifyHolder(t, h, cert)
+	require.NoError(t, err)
+	assert.Equal(t, "ee-alice", username)
 }
