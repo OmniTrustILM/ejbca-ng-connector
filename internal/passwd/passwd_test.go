@@ -16,17 +16,19 @@ import (
 	"github.com/OmniTrustILM/ejbca-ng-connector/internal/request"
 )
 
-func TestPassword_MatchesOtpkiDerivation(t *testing.T) {
-	// Pinned from the HMAC-SHA256 derivation:
-	// printf 'ee-alice' | openssl dgst -sha256 -hmac 'enrollment-key', first 32 hex chars.
-	assert.Equal(t, "87a5aa4a4b1ee5bb99216f7356c220ba", passwd.Password("enrollment-key", "ee-alice"))
+func TestPassword_PinnedDerivation(t *testing.T) {
+	// A change here breaks the requests that wait for an approval:
+	// printf 'ee-alice\0NONCE' | openssl dgst -sha256 -hmac 'enrollment-key', first 32 hex chars.
+	assert.Equal(t, "5f67f9678e187b19152443ed2842318d", passwd.Password("enrollment-key", "ee-alice", "NONCE"))
 }
 
 func TestPassword_Deterministic(t *testing.T) {
-	a := passwd.Password("key", "alice")
-	assert.Equal(t, a, passwd.Password("key", "alice"))
-	assert.NotEqual(t, a, passwd.Password("key", "bob"))
-	assert.NotEqual(t, a, passwd.Password("other", "alice"))
+	a := passwd.Password("key", "alice", "nonce")
+	assert.Equal(t, a, passwd.Password("key", "alice", "nonce"))
+	assert.NotEqual(t, a, passwd.Password("key", "bob", "nonce"))
+	assert.NotEqual(t, a, passwd.Password("other", "alice", "nonce"))
+	assert.NotEqual(t, a, passwd.Password("key", "alice", "other"))
+	assert.NotEqual(t, a, passwd.Password("key", "alicen", "once"), "username and nonce do not run into each other")
 	assert.Regexp(t, `^[0-9a-f]{32}$`, a)
 }
 

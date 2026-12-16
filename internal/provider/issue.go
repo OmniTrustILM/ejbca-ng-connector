@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -97,7 +98,7 @@ func (p *Provider) Issue(ctx context.Context, req *mdl.CertificateSignRequestDto
 	if err != nil {
 		return nil, false, err
 	}
-	resp, accepted, err := enroll(ctx, clients, user, !found, certRequest{format, der}, ra, attr.OperationIssue)
+	resp, accepted, err := p.enroll(ctx, clients, user, !found, certRequest{format, der}, ra, attr.OperationIssue)
 	if err != nil {
 		return nil, false, err
 	}
@@ -107,9 +108,8 @@ func (p *Provider) Issue(ctx context.Context, req *mdl.CertificateSignRequestDto
 
 // newEndEntity derives the username of id as the RA profile says, checks id
 // against the RA profile's end entity profile and returns the end entity that
-// carries it, with its enrollment password, and whether findUser found an end
-// entity of that name. One under another end entity profile or CA is a
-// conflict.
+// carries it, without a password, and whether findUser found an end entity of
+// that name. One under another end entity profile or CA is a conflict.
 func (p *Provider) newEndEntity(ctx context.Context, clients *ejbca.Clients, ra attr.RAProfile, in attr.Issue,
 	id request.Identity) (soap.UserData, bool, error) {
 	username, err := passwd.Username(ra.UsernameMethod, id, ra.Prefix, ra.Postfix)
@@ -125,7 +125,6 @@ func (p *Provider) newEndEntity(ctx context.Context, clients *ejbca.Clients, ra 
 	}
 	return soap.UserData{
 		Username:               username,
-		Password:               passwd.Password(p.cfg.EnrollmentPasswordKey, username),
 		SubjectDN:              id.DNString(),
 		SubjectAltName:         id.SANString(),
 		Email:                  in.Email,
@@ -139,10 +138,10 @@ func (p *Provider) newEndEntity(ctx context.Context, clients *ejbca.Clients, ra 
 	}, existing != nil, nil
 }
 
-// existingEndEntity returns the end entity username set back to NEW with its
-// enrollment password and the certificate profile of the RA profile. It keeps
-// its subject and SANs unless override, checked against the end entity
-// profile, replaces them. gone is the detail when EJBCA no longer has it.
+// existingEndEntity returns the end entity username set back to NEW with the
+// certificate profile of the RA profile, without a password. It keeps its
+// subject and SANs unless override, checked against the end entity profile,
+// replaces them. gone is the detail when EJBCA no longer has it.
 func (p *Provider) existingEndEntity(ctx context.Context, clients *ejbca.Clients, ra attr.RAProfile, username string,
 	override *request.Identity, gone string) (soap.UserData, error) {
 	if override != nil {
@@ -159,7 +158,6 @@ func (p *Provider) existingEndEntity(ctx context.Context, clients *ejbca.Clients
 	}
 	user := *found
 	user.Status = soap.StatusNew
-	user.Password = passwd.Password(p.cfg.EnrollmentPasswordKey, username)
 	user.CertificateProfileName = ra.CP.Name
 	if override != nil {
 		user.SubjectDN = override.DNString()
@@ -260,16 +258,23 @@ type certRequest struct {
 	der    []byte
 }
 
-// enroll writes the end entity user, which must carry its enrollment
-// password, and enrolls req for it, answering the issued certificate with its
-// metadata. A PKCS#10 or CVC request is kept in the end entity so EJBCA can
-// issue from it once a queued write is approved: the answer is then accepted
-// with the approval metadata. A CRMF request cannot wait for an approval and
+// enroll writes the end entity user with an enrollment password of this call
+// alone and enrolls req for it, answering the issued certificate with its
+// metadata. When another call writes the end entity in between, EJBCA refuses
+// the password instead of issuing for the other call's subject and profile.
+// An authenticated CVC request is the exception: EJBCA sets the password of
+// the end entity to the one sent once the outer signature verifies.
+//
+// A PKCS#10 or CVC request is kept in the end entity so EJBCA can issue from
+// it once a queued write is approved: the answer is then accepted with the
+// approval metadata. A CRMF request cannot wait for an approval and
 // drops an older kept request. notFound says findUser found no end entity, so
 // a refused write may be one EJBCA hides from the client certificate.
-func enroll(ctx context.Context, clients *ejbca.Clients, user soap.UserData, notFound bool, req certRequest,
+func (p *Provider) enroll(ctx context.Context, clients *ejbca.Clients, user soap.UserData, notFound bool, req certRequest,
 	ra attr.RAProfile, op attr.Operation) (*mdl.CertificateDataResponseDtoV3, bool, error) {
 	format, der := req.format, req.der
+	nonce := rand.Text()
+	user.Password = passwd.Password(p.cfg.EnrollmentPasswordKey, user.Username, nonce)
 	kept := format != mdl.CERTIFICATEREQUESTFORMAT_CRMF
 	user.ExtendedInformation = withoutCertificateRequest(user.ExtendedInformation)
 	if kept {
@@ -284,7 +289,8 @@ func enroll(ctx context.Context, clients *ejbca.Clients, user soap.UserData, not
 		case !kept:
 			return nil, false, shared.Invalid("POLICY_VIOLATION", detailCRMFApproval)
 		}
-		return waitingResponse(attr.CertificateMeta(user.Username, ra), attr.ApprovalMeta(op, id)), true, nil
+		return waitingResponse(attr.CertificateMeta(user.Username, ra), attr.ApprovalMeta(op, id),
+			attr.EnrollmentMeta(nonce)), true, nil
 	}
 	submit, certType := clients.SOAP.PKCS10Request, mdl.CERTIFICATETYPE_X_509
 	switch format {

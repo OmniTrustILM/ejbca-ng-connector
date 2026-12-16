@@ -27,6 +27,7 @@ import (
 const (
 	approvalID = 4711
 	opFinalize = "finalize"
+	testNonce  = "TESTNONCE"
 )
 
 var finalizePath = fmt.Sprintf("/ejbca/ejbca-rest-api/v1/certificate/%d/finalize", approvalID)
@@ -73,7 +74,11 @@ func finalized(der []byte) string {
 
 // enrollHandle is the meta of an enrollment of ee-alice waiting for approvalID.
 func enrollHandle(op attr.Operation) []mdl.MetadataAttribute {
-	return slices.Concat(attr.CertificateMeta("ee-alice", testRA), attr.ApprovalMeta(op, approvalID))
+	meta := slices.Concat(attr.CertificateMeta("ee-alice", testRA), attr.ApprovalMeta(op, approvalID))
+	if op == attr.OperationRegister {
+		return meta
+	}
+	return append(meta, attr.EnrollmentMeta(testNonce)...)
 }
 
 // revokeHandle is the meta of a revocation waiting for approvalID.
@@ -113,6 +118,15 @@ func TestIssueStatus_Pending(t *testing.T) {
 	}
 }
 
+// finalizePassword returns the password a finalize request carries.
+func finalizePassword(t *testing.T, calls []recorded) string {
+	t.Helper()
+	var body map[string]string
+	require.NoError(t, json.Unmarshal(find(t, calls, opFinalize).raw, &body))
+	assert.Equal(t, map[string]string{"password": body["password"], "response_format": "DER"}, body)
+	return body["password"]
+}
+
 func TestIssueStatus_Completed(t *testing.T) {
 	leaf := issue(t, "alice", nil, false).cert.Raw
 	e, calls := statusEnv(t, http.StatusCreated, map[string]string{opFinalize: finalized(leaf)})
@@ -125,10 +139,8 @@ func TestIssueStatus_Completed(t *testing.T) {
 	assert.Nil(t, resp.Reason)
 
 	assert.Equal(t, []string{"getRemainingNumberOfApprovals", opFinalize}, ops(*calls))
-	password := passwd.Password(enrollmentKey, "ee-alice")
-	var body map[string]string
-	require.NoError(t, json.Unmarshal(find(t, *calls, opFinalize).raw, &body))
-	assert.Equal(t, map[string]string{"password": password, "response_format": "DER"}, body)
+	password := finalizePassword(t, *calls)
+	assert.Equal(t, passwd.Password(enrollmentKey, "ee-alice", testNonce), password)
 	assert.NotContains(t, logs.String(), password)
 	assert.Contains(t, logs.String(), "approval request completed")
 }
@@ -163,6 +175,20 @@ func TestIssueStatus_FinalizeRefused(t *testing.T) {
 			resp, err := enrollProvider(t).IssueStatus(context.Background(), statusRequest(e, t, enrollHandle(attr.OperationIssue)))
 			requireStatus(t, resp, err, mdl.CERTIFICATEOPERATIONSTATUSV3_FAILED)
 			assert.Equal(t, reason, resp.GetReason())
+			assert.Nil(t, resp.CertificateData)
+		})
+	}
+
+	for name, text := range map[string]string{
+		"wrong password": "Wrong username or password",
+		"wrong status":   "Got request with status INITIALIZED (20). Status NEW, FAILED or INPROCESS required: ee-alice.",
+	} {
+		t.Run(name+" means another request changed the end entity", func(t *testing.T) {
+			e, _ := statusEnv(t, http.StatusForbidden, map[string]string{opFinalize: `{"error_code":403,"error_message":"` + text + `"}`})
+			resp, err := enrollProvider(t).IssueStatus(context.Background(), statusRequest(e, t, enrollHandle(attr.OperationIssue)))
+			requireStatus(t, resp, err, mdl.CERTIFICATEOPERATIONSTATUSV3_FAILED)
+			assert.Equal(t, "Another request changed the EJBCA end entity before this one was finished: submit the request again",
+				resp.GetReason())
 			assert.Nil(t, resp.CertificateData)
 		})
 	}
@@ -307,18 +333,21 @@ func TestStatus_TransportErrorIsError(t *testing.T) {
 
 func TestStatus_BadHandle(t *testing.T) {
 	badID := slices.Concat(attr.CertificateMeta("ee-alice", testRA), attr.ApprovalMeta(attr.OperationIssue, 1))
+	noNonce := slices.Concat(attr.CertificateMeta("ee-alice", testRA), attr.ApprovalMeta(attr.OperationIssue, approvalID))
 	badID[len(badID)-1].MetadataAttributeV3.Content[0].StringAttributeContentV3.Data = "x"
 
 	for name, tc := range map[string]struct {
 		status statusFunc
 		meta   []mdl.MetadataAttribute
 	}{
-		"issue: no meta":           {issueStatus, nil},
-		"issue: certificate meta":  {issueStatus, attr.CertificateMeta("ee-alice", testRA)},
-		"issue: non-int id":        {issueStatus, badID},
-		"issue: revoke handle":     {issueStatus, revokeHandle()},
-		"issue: register handle":   {issueStatus, enrollHandle(attr.OperationRegister)},
-		"issue: no username":       {issueStatus, attr.ApprovalMeta(attr.OperationIssue, approvalID)},
+		"issue: no meta":          {issueStatus, nil},
+		"issue: certificate meta": {issueStatus, attr.CertificateMeta("ee-alice", testRA)},
+		"issue: non-int id":       {issueStatus, badID},
+		"issue: revoke handle":    {issueStatus, revokeHandle()},
+		"issue: register handle":  {issueStatus, enrollHandle(attr.OperationRegister)},
+		"issue: no username": {issueStatus, append(attr.ApprovalMeta(attr.OperationIssue, approvalID),
+			attr.EnrollmentMeta(testNonce)...)},
+		"issue: no nonce":          {issueStatus, noNonce},
 		"register: no meta":        {registerStatus, nil},
 		"register: issue handle":   {registerStatus, enrollHandle(attr.OperationIssue)},
 		"register: no username":    {registerStatus, attr.ApprovalMeta(attr.OperationRegister, approvalID)},

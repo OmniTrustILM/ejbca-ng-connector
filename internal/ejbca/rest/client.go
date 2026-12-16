@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 
 	"github.com/OmniTrustILM/go-sdk/connector/shared"
 
@@ -25,6 +26,16 @@ var ErrResponseTooLarge = errors.New("EJBCA REST response is larger than the con
 // its System Configuration.
 var serviceDisabled = []byte("This service has been disabled")
 
+// loginRefused are the starts of EJBCA's 403 answers for a wrong end entity
+// password, whose text depends on the EJBCA version, and for an end entity
+// status that allows no enrollment. EJBCA answers no error code that tells them
+// from a missing access rule.
+var loginRefused = [][]byte{
+	[]byte("Got request for user with invalid password"),
+	[]byte("Wrong username or password"),
+	[]byte("Got request with status "),
+}
+
 // ErrMalformedResponse reports a success response whose body cannot be decoded.
 var ErrMalformedResponse = errors.New("EJBCA REST response cannot be read")
 
@@ -35,6 +46,9 @@ type StatusError struct {
 	// ServiceDisabled reports EJBCA's answer for a protocol that is disabled
 	// in its System Configuration.
 	ServiceDisabled bool
+	// LoginRefused reports that EJBCA refused the password or the status of
+	// the end entity.
+	LoginRefused bool
 }
 
 func (e *StatusError) Error() string {
@@ -103,8 +117,10 @@ func (c *Client) send(ctx context.Context, method, path string, in any) (int, []
 	bodylog.Log(ctx, log, "EJBCA REST response", raw, secrets, "method", method, "path", path, "status", res.StatusCode)
 
 	if res.StatusCode < 200 || res.StatusCode > 299 {
+		forbidden := res.StatusCode == http.StatusForbidden
 		return 0, nil, &StatusError{Status: res.StatusCode,
-			ServiceDisabled: res.StatusCode == http.StatusForbidden && bytes.Contains(raw, serviceDisabled)}
+			ServiceDisabled: forbidden && bytes.Contains(raw, serviceDisabled),
+			LoginRefused:    forbidden && slices.ContainsFunc(loginRefused, func(s []byte) bool { return bytes.Contains(raw, s) })}
 	}
 	return res.StatusCode, raw, nil
 }

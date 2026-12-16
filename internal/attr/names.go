@@ -68,11 +68,13 @@ const (
 const (
 	NameMetaOperation         = "operation"
 	NameMetaApprovalRequestID = "approvalRequestId"
+	NameMetaEnrollmentNonce   = "enrollmentNonce"
 	NameMetaIssuerDN          = "issuerDn"
 	NameMetaSerialNumber      = "serialNumber"
 
 	uuidMetaOperation         = "091f0e29-5fe9-4a94-a76a-7feb42e6dcd1"
 	uuidMetaApprovalRequestID = "4749b2d6-58ea-4a60-8166-ab98fcdc3b3b"
+	uuidMetaEnrollmentNonce   = "2cc670dd-12c2-4da3-b8a7-67983abafb62"
 	uuidMetaIssuerDN          = "056c7a6e-7aca-4939-b5ac-ae267bcc1ef5"
 	uuidMetaSerialNumber      = "569f023a-e291-40a5-9c9f-9a38368d52ff"
 )

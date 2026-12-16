@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -152,6 +153,14 @@ func editedUser(t *testing.T, calls []recorded) soap.UserData {
 	return env.Body.Op.User
 }
 
+// editedPassword returns the enrollment password an editUser request carries.
+func editedPassword(t *testing.T, calls []recorded) string {
+	t.Helper()
+	password := editedUser(t, calls).Password
+	require.Regexp(t, `^[0-9a-f]{32}$`, password)
+	return password
+}
+
 // foundUser is a findUser answer holding u.
 func foundUser(t *testing.T, u soap.UserData) string {
 	t.Helper()
@@ -251,7 +260,7 @@ func TestIssue_PKCS10(t *testing.T) {
 
 	assert.Equal(t, []string{"getProfile", "findUser", "editUser", "pkcs10Request"}, ops(*calls))
 	assert.Contains(t, string(find(t, *calls, "findUser").raw), "<matchvalue>ee-alice</matchvalue>")
-	password := passwd.Password(enrollmentKey, "ee-alice")
+	password := editedPassword(t, *calls)
 	assert.Equal(t, soap.UserData{
 		Username: "ee-alice", Password: password,
 		SubjectDN: "CN=alice,O=Acme", SubjectAltName: "dNSName=a.example",
@@ -349,6 +358,15 @@ func requireWaiting(t *testing.T, resp *mdl.CertificateDataResponseDtoV3, accept
 	assert.Equal(t, meta, resp.Meta)
 }
 
+// enrollmentNonce returns the nonce the metadata of a waiting enrollment carries.
+func enrollmentNonce(t *testing.T, resp *mdl.CertificateDataResponseDtoV3) string {
+	t.Helper()
+	require.NotNil(t, resp)
+	nonce, ok := attr.MetaValue(resp.Meta, attr.NameMetaEnrollmentNonce)
+	require.True(t, ok)
+	return nonce
+}
+
 func TestIssue_WaitingForApproval(t *testing.T) {
 	for _, tc := range []struct {
 		format   mdl.CertificateRequestFormat
@@ -366,11 +384,14 @@ func TestIssue_WaitingForApproval(t *testing.T) {
 
 			resp, accepted, err := enrollProvider(t).Issue(context.Background(), req)
 			requireWaiting(t, resp, accepted, err,
-				append(attr.CertificateMeta(tc.username, testRA), attr.ApprovalMeta(attr.OperationIssue, waitingID)...))
+				slices.Concat(attr.CertificateMeta(tc.username, testRA), attr.ApprovalMeta(attr.OperationIssue, waitingID),
+					attr.EnrollmentMeta(enrollmentNonce(t, resp))))
 
 			assert.Equal(t, []string{"getProfile", "findUser", "editUser"}, ops(*calls), "nothing is enrolled")
 			assert.Equal(t, []soap.ExtendedInformation{csrEntry(tc.der)}, editedUser(t, *calls).ExtendedInformation)
-			assert.NotContains(t, logs.String(), passwd.Password(enrollmentKey, tc.username))
+			password := editedPassword(t, *calls)
+			assert.Equal(t, passwd.Password(enrollmentKey, tc.username, enrollmentNonce(t, resp)), password)
+			assert.NotContains(t, logs.String(), password)
 			assert.Contains(t, logs.String(), "level=INFO msg=\"waiting for EJBCA approval\" host="+
 				e.srv.Listener.Addr().String()+" operation=issue approvalRequestId=198271199 username="+tc.username+
 				" format="+string(tc.format)+"\n")
@@ -500,13 +521,13 @@ func captureLogs(t *testing.T) *bytes.Buffer {
 
 func TestIssue_PasswordNeverExposed(t *testing.T) {
 	leaf := issue(t, "alice", nil, false).cert.Raw
-	e, _ := enrollEnv(t, leaf, nil)
+	e, calls := enrollEnv(t, leaf, nil)
 	logs := captureLogs(t)
 
 	resp, _, err := enrollProvider(t).Issue(context.Background(), signRequest(e, t, pkcs10(t, "alice")))
 	require.NoError(t, err)
 
-	password := passwd.Password(enrollmentKey, "ee-alice")
+	password := editedPassword(t, *calls)
 	body, err := json.Marshal(resp)
 	require.NoError(t, err)
 	assert.NotContains(t, string(body), password)
@@ -574,7 +595,6 @@ func TestIssue_StructuredContentValidated(t *testing.T) {
 
 func TestIssue_RegisterBound(t *testing.T) {
 	leaf := issue(t, "registered", nil, false).cert.Raw
-	password := passwd.Password(enrollmentKey, "ee-registered")
 	t.Run("registered subject kept", func(t *testing.T) {
 		e, calls := enrollEnv(t, leaf, map[string]string{"findUser": foundUser(t, registeredUser)})
 		csr := pkcs10(t, "alice")
@@ -587,7 +607,7 @@ func TestIssue_RegisterBound(t *testing.T) {
 		assert.Equal(t, []string{"findUser", "editUser", "pkcs10Request"}, ops(*calls))
 		assert.Contains(t, string(find(t, *calls, "findUser").raw), "<matchvalue>ee-registered</matchvalue>")
 		want := registeredUser
-		want.Password = password
+		want.Password = editedPassword(t, *calls)
 		want.ExtendedInformation = []soap.ExtendedInformation{csrEntry(csr)}
 		assert.Equal(t, want, editedUser(t, *calls))
 		assert.Equal(t, "ee-registered", parseCall(t, find(t, *calls, "pkcs10Request").raw).Args[0])
@@ -604,7 +624,7 @@ func TestIssue_RegisterBound(t *testing.T) {
 
 		assert.Equal(t, []string{"getProfile", "findUser", "editUser", "pkcs10Request"}, ops(*calls))
 		want := registeredUser
-		want.Password = password
+		want.Password = editedPassword(t, *calls)
 		want.ExtendedInformation = []soap.ExtendedInformation{csrEntry(csr)}
 		want.SubjectDN, want.SubjectAltName = "CN=bob,O=Acme", "dNSName=b.example"
 		assert.Equal(t, want, editedUser(t, *calls))
@@ -742,11 +762,10 @@ func TestIssue_CVC(t *testing.T) {
 	requireIssuedType(t, resp, accepted, err, cert, "ee-ILMTERM", mdl.CERTIFICATETYPE_CVC)
 
 	assert.Equal(t, []string{"getProfile", "findUser", "editUser", "cvcRequest"}, ops(*calls))
-	password := passwd.Password(enrollmentKey, "ee-ILMTERM")
+	password := editedPassword(t, *calls)
 	u := editedUser(t, *calls)
 	assert.Equal(t, "CN=ILMTERM,C=SE", u.SubjectDN)
 	assert.Empty(t, u.SubjectAltName)
-	assert.Equal(t, password, u.Password)
 	assert.Equal(t, soap.StatusNew, u.Status)
 	assert.Equal(t, []soap.ExtendedInformation{csrEntry(der)}, u.ExtendedInformation)
 	assert.Equal(t, []string{"ee-ILMTERM", password, base64.StdEncoding.EncodeToString(der)},
@@ -790,7 +809,6 @@ func TestIssue_RegisterBoundCVC(t *testing.T) {
 	assert.Equal(t, []string{"findUser", "editUser", "cvcRequest"}, ops(*calls))
 	u := editedUser(t, *calls)
 	assert.Equal(t, registeredUser.SubjectDN, u.SubjectDN, "the registered subject is kept")
-	assert.Equal(t, passwd.Password(enrollmentKey, "ee-registered"), u.Password)
 	assert.Equal(t, []string{"ee-registered", u.Password, base64.StdEncoding.EncodeToString(der)},
 		parseCall(t, find(t, *calls, "cvcRequest").raw).Args)
 }

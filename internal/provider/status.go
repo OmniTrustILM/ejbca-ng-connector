@@ -27,6 +27,7 @@ const (
 	reasonExpired       = "The EJBCA approval request has expired"
 	reasonUnknown       = "EJBCA no longer knows the approval request"
 	reasonEndEntityGone = "The end entity no longer exists"
+	reasonChanged       = "Another request changed the EJBCA end entity before this one was finished: submit the request again"
 	reasonNotIssued     = "EJBCA approved the request but could not issue the certificate"
 	reasonNotRegistered = "EJBCA approved the registration but did not create the end entity"
 	reasonNotRevoked    = "EJBCA approved the revocation but did not revoke the certificate"
@@ -54,7 +55,7 @@ type family struct {
 
 var (
 	issueFamily = family{[]attr.Operation{attr.OperationIssue, attr.OperationRenew},
-		[]string{attr.NameMetaEjbcaUsername}}
+		[]string{attr.NameMetaEjbcaUsername, attr.NameMetaEnrollmentNonce}}
 	registerFamily = family{[]attr.Operation{attr.OperationRegister}, []string{attr.NameMetaEjbcaUsername}}
 	revokeFamily   = family{[]attr.Operation{attr.OperationRevoke},
 		[]string{attr.NameMetaIssuerDN, attr.NameMetaSerialNumber}}
@@ -91,13 +92,15 @@ func (p *Provider) IssueStatus(ctx context.Context, req *mdl.CertificateOperatio
 	if err != nil {
 		return nil, err
 	}
-	username := values[0]
+	username, nonce := values[0], values[1]
 	return p.approvalStatus(ctx, req, id, func(ctx context.Context, clients *ejbca.Clients) (*mdl.CertificateOperationStatusResponseDtoV3, error) {
-		der, pending, err := clients.REST.Finalize(ctx, id, passwd.Password(p.cfg.EnrollmentPasswordKey, username))
+		der, pending, err := clients.REST.Finalize(ctx, id, passwd.Password(p.cfg.EnrollmentPasswordKey, username, nonce))
 		var status *rest.StatusError
 		switch {
 		case errors.As(err, &status) && status.ServiceDisabled:
 			return nil, problem.Invalid(detailFinalizeDisabled)
+		case errors.As(err, &status) && status.LoginRefused:
+			return failed(reasonChanged), nil
 		case errors.As(err, &status) && status.Status == http.StatusNotFound:
 			return failed(reasonEndEntityGone), nil
 		case errors.As(err, &status) && refusedFinalize(status.Status):

@@ -13,7 +13,6 @@ import (
 	"github.com/OmniTrustILM/ejbca-ng-connector/internal/attr"
 	"github.com/OmniTrustILM/ejbca-ng-connector/internal/attr/attrtest"
 	"github.com/OmniTrustILM/ejbca-ng-connector/internal/ejbca/soap"
-	"github.com/OmniTrustILM/ejbca-ng-connector/internal/passwd"
 )
 
 func registrationRequest(e *ejbcaEnv, t *testing.T) *mdl.CertificateRegistrationRequestDtoV3 {
@@ -38,7 +37,7 @@ func TestRegister_CreatesEndEntity(t *testing.T) {
 	assert.Equal(t, attr.CertificateMeta("ee-alice", testRA), resp.Meta)
 
 	assert.Equal(t, []string{"getProfile", "findUser", "editUser"}, ops(*calls), "nothing is enrolled")
-	password := passwd.Password(enrollmentKey, "ee-alice")
+	password := editedPassword(t, *calls)
 	assert.Equal(t, soap.UserData{
 		Username: "ee-alice", Password: password,
 		SubjectDN: "CN=alice,O=Acme", SubjectAltName: "dNSName=a.example", Email: "alice@example.com",

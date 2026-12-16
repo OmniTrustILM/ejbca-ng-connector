@@ -11,7 +11,9 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	mdl "github.com/OmniTrustILM/go-sdk/connector/model/authority/v3"
@@ -290,6 +292,59 @@ func TestRegister_ThenIssue(t *testing.T) {
 	if got := metaValue(t, issued.Meta, attr.NameMetaEjbcaUsername); got != username {
 		t.Errorf("bound issue answered username %q, want %q", got, username)
 	}
+}
+
+// TestIssue_ConcurrentSameEndEntity keeps issuing different subjects for one
+// end entity through both connectors at once. Every certificate carries the
+// subject of its own request; an overtaken request gets none. EJBCA itself
+// fails writes that it commits at the same moment.
+func TestIssue_ConcurrentSameEndEntity(t *testing.T) {
+	const workers, rounds = 4, 10
+	f := newCNFlow(t, st.ejbca.CPTest)
+	cn := unique("it-race")
+	request := func(org string) *mdl.CertificateSignRequestDtoV3 {
+		return f.signRequest(pkcs10(t, csr{
+			subject: pkix.Name{CommonName: cn, Organization: []string{org}, Country: []string{"CZ"}},
+		}), mdl.CERTIFICATEREQUESTFORMAT_PKCS10)
+	}
+	f.issue(request("First"), http.StatusOK)
+
+	type answer struct {
+		status int
+		body   []byte
+	}
+	var answers [workers][rounds]answer
+	var wg sync.WaitGroup
+	for w := range workers {
+		req, c := request("Org "+strconv.Itoa(w)), f.next()
+		wg.Go(func() {
+			for r := range rounds {
+				status, body := post(t, c, certificatesPath+"/issue", req)
+				answers[w][r] = answer{status, body}
+			}
+		})
+	}
+	wg.Wait()
+
+	counts := map[int]int{}
+	for w := range answers {
+		want := "Org " + strconv.Itoa(w)
+		for _, a := range answers[w] {
+			counts[a.status]++
+			switch a.status {
+			case http.StatusOK:
+				resp := decode[mdl.CertificateDataResponseDtoV3](t, a.body)
+				if got := certificate(t, resp.CertificateData).Subject.Organization; !slices.Equal(got, []string{want}) {
+					t.Errorf("a request for organization %q got a certificate for %v", want, got)
+				}
+			case http.StatusConflict:
+				requireProblem(t, a.status, a.body, http.StatusConflict, "POLICY_VIOLATION", "retry the request")
+			default:
+				requireProblem(t, a.status, a.body, http.StatusBadGateway, "UPSTREAM_ERROR")
+			}
+		}
+	}
+	t.Logf("answers by HTTP status: %v", counts)
 }
 
 func TestIssue_UsernameCollision(t *testing.T) {

@@ -1,7 +1,7 @@
 // Package passwd derives the EJBCA end entity username and its enrollment
-// password. Both are deterministic or random by design: the username decides
-// which end entity a request lands on, the password is only ever shown to
-// EJBCA.
+// password: the username decides which end entity a request lands on, the
+// password ties an enrollment to the end entity write of the same request and
+// is only ever shown to EJBCA.
 package passwd
 
 import (
@@ -53,10 +53,12 @@ func Username(m attr.UsernameMethod, id request.Identity, prefix, postfix string
 	return name, nil
 }
 
-// Password derives the enrollment password of username: the hex of the first
-// 16 bytes of HMAC-SHA256 keyed with key.
-func Password(key, username string) string {
+// Password derives the enrollment password of one request for username: the
+// hex of the first 16 bytes of HMAC-SHA256 keyed with key. The nonce makes it
+// differ between requests for the same end entity. It is not secret: without
+// key it does not reveal the password.
+func Password(key, username, nonce string) string {
 	mac := hmac.New(sha256.New, []byte(key))
-	mac.Write([]byte(username))
+	mac.Write([]byte(username + "\x00" + nonce))
 	return hex.EncodeToString(mac.Sum(nil)[:passwordBytes])
 }

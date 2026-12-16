@@ -80,6 +80,12 @@ func TestApprovalMeta_ParseRejects(t *testing.T) {
 	}
 }
 
+func TestEnrollmentMeta(t *testing.T) {
+	meta := attr.EnrollmentMeta("NONCE")
+	require.Len(t, meta, 1)
+	requireMeta(t, meta, 0, "enrollmentNonce", "2cc670dd-12c2-4da3-b8a7-67983abafb62", "NONCE")
+}
+
 func TestRevocationMeta(t *testing.T) {
 	meta := attr.RevocationMeta("CN=Management CA,O=Acme", "7F3A0B")
 	require.Len(t, meta, 2)

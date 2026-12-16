@@ -39,6 +39,7 @@ const (
 	detailSignature   = "EJBCA refused the certificate request: its signature (proof of possession) is invalid"
 	detailSubjectDN   = "The CA requires a unique subject DN and another end entity already holds a certificate with this subject DN"
 	detailPublicKey   = "The CA requires unique public keys and another end entity already holds a certificate for this key: use a new key pair"
+	detailOvertaken   = "Another request changed the EJBCA end entity while this one was enrolling, so no certificate was issued: retry the request"
 	detailRefused     = "EJBCA refused the request as invalid"
 	detailCAOffline   = "The EJBCA certificate authority is offline"
 	detailUnavailable = "EJBCA is unavailable"
@@ -117,6 +118,8 @@ func fromFault(err error) *shared.Error {
 		return shared.Conflict("POLICY_VIOLATION", detailApprovalExists)
 	case errors.Is(err, soap.ErrApprovalExpired):
 		return shared.Conflict("POLICY_VIOLATION", detailApprovalExpired)
+	case errors.Is(err, soap.ErrLoginRefused):
+		return shared.Conflict("POLICY_VIOLATION", detailOvertaken)
 	case errors.Is(err, soap.ErrAuthorizationDenied):
 		return Invalid(detailAuthzDenied)
 	case errors.Is(err, soap.ErrProfileViolation):

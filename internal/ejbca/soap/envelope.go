@@ -205,6 +205,7 @@ var (
 	ErrBadRequestSignature = errors.New("EJBCA reported that the signature of the certificate request is invalid")
 	ErrSubjectDNNotUnique  = errors.New("EJBCA reported that another end entity already holds a certificate with this subject DN")
 	ErrPublicKeyNotUnique  = errors.New("EJBCA reported that another end entity already holds a certificate for this public key")
+	ErrLoginRefused        = errors.New("EJBCA refused the password or the status of the end entity")
 	ErrUnknown             = errors.New("EJBCA returned an unexpected answer")
 )
 
@@ -240,6 +241,8 @@ var faultsByErrorCode = map[string]error{
 	"NOT_AUTHORIZED":          ErrAuthorizationDenied,
 	"FIELD_VALUE_NOT_VALID":   ErrProfileViolation,
 	"CA_OFFLINE":              ErrCAOffline,
+	"LOGIN_ERROR":             ErrLoginRefused,
+	"USER_WRONG_STATUS":       ErrLoginRefused,
 
 	"CUSTOM_CERTIFICATE_EXTENSION_ERROR": ErrExtensionRefused,
 	"BAD_REQUEST_SIGNATURE":              ErrBadRequestSignature,

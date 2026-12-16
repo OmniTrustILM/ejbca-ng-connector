@@ -121,7 +121,10 @@ func captureEnrollment(t *testing.T, k *capturer, password string) {
 	}
 	k.soap("editUser-response.xml", "editUser", args, false)
 	k.soap("findUser-response.xml", "findUser", findUserArgs(u.Username), false)
-	body := k.soap("pkcs10Request-response.xml", "pkcs10Request", pkcs10Args(u.Username, password, pkcs10For(t, u.Username)), false)
+	req := pkcs10For(t, u.Username)
+	k.soap("fault-EjbcaException-LOGIN_ERROR.xml", "pkcs10Request", pkcs10Args(u.Username, "wrong", req), true)
+	body := k.soap("pkcs10Request-response.xml", "pkcs10Request", pkcs10Args(u.Username, password, req), false)
+	k.soap("fault-EjbcaException-USER_WRONG_STATUS.xml", "pkcs10Request", pkcs10Args(u.Username, password, req), true)
 	var out struct {
 		Return struct {
 			Data string `xml:"data"`
@@ -285,6 +288,8 @@ func captureApprovals(t *testing.T, k *capturer, password string) {
 	remaining("getRemainingNumberOfApprovals-pending-response.xml", approved)
 	e.approve(t, approved)
 	remaining("getRemainingNumberOfApprovals-approved-response.xml", approved)
+	k.rest("finalize-login-response.json", http.MethodPost, fmt.Sprintf("/v1/certificate/%d/finalize", approved),
+		map[string]string{"password": "wrong", "response_format": "DER"}, http.StatusForbidden)
 	k.rest("finalize-response.json", http.MethodPost, fmt.Sprintf("/v1/certificate/%d/finalize", approved),
 		map[string]string{"password": password, "response_format": "DER"}, http.StatusCreated)
 	k.rest("finalize-again-response.json", http.MethodPost, fmt.Sprintf("/v1/certificate/%d/finalize", approved),

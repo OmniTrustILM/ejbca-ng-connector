@@ -12,7 +12,7 @@ Image: `hub.omnitrustregistry.com/ilm/ejbca-ng-connector`, listening on port 808
 
 ## Enrollment password key
 
-The connector derives the enrollment password of each EJBCA end entity from
+The connector derives the enrollment password of each request for an EJBCA end entity from
 `EJBCA_ENROLLMENT_PASSWORD_KEY` and does not start without it. Create it once as a Secret and keep
 it: every replica needs the same value, and a request waiting for approval in EJBCA is finished
 with a password derived from it.

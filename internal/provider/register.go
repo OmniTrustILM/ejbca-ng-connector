@@ -2,12 +2,14 @@ package provider
 
 import (
 	"context"
+	"crypto/rand"
 
 	mdl "github.com/OmniTrustILM/go-sdk/connector/model/authority/v3"
 	authority "github.com/OmniTrustILM/go-sdk/connector/provider/authority/v3"
 	"github.com/OmniTrustILM/go-sdk/connector/shared"
 
 	"github.com/OmniTrustILM/ejbca-ng-connector/internal/attr"
+	"github.com/OmniTrustILM/ejbca-ng-connector/internal/passwd"
 	"github.com/OmniTrustILM/ejbca-ng-connector/internal/request"
 )
 
@@ -20,7 +22,7 @@ func (p *Provider) RegisterAttributes(ctx context.Context, req *mdl.CertificateA
 }
 
 // Register creates or updates the EJBCA end entity of the structured request
-// content's identity, status NEW with its enrollment password, without
+// content's identity, status NEW with a new enrollment password, without
 // enrolling. The answer's meta names the end entity, so a later issue
 // enrolls for it. When EJBCA queues the write for approval, the answer is
 // accepted and its meta also names the approval request.
@@ -49,6 +51,7 @@ func (p *Provider) Register(ctx context.Context, req *mdl.CertificateRegistratio
 	if err != nil {
 		return nil, false, err
 	}
+	user.Password = passwd.Password(p.cfg.EnrollmentPasswordKey, user.Username, rand.Text())
 	if err := clients.SOAP.EditUser(ctx, user); err != nil {
 		id, waiting := approvalRequest(err)
 		if !waiting {

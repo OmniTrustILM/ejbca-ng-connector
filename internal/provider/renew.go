@@ -15,7 +15,7 @@ import (
 // metadata or, without it, for the end entity EJBCA issued the certificate
 // to. The end entity keeps its email and extension data, and its subject and
 // SANs unless the request has structured content, which then replaces them;
-// it is set back to NEW with its enrollment password and the certificate
+// it is set back to NEW with a new enrollment password and the certificate
 // profile of the RA profile.
 func (p *Provider) Renew(ctx context.Context, req *mdl.CertificateRenewRequestDtoV3) (*mdl.CertificateDataResponseDtoV3, bool, error) {
 	if req.Request == nil || strings.TrimSpace(*req.Request) == "" {
@@ -51,7 +51,7 @@ func (p *Provider) Renew(ctx context.Context, req *mdl.CertificateRenewRequestDt
 	if err != nil {
 		return nil, false, err
 	}
-	resp, accepted, err := enroll(ctx, clients, user, false, certRequest{format, der}, ra, attr.OperationRenew)
+	resp, accepted, err := p.enroll(ctx, clients, user, false, certRequest{format, der}, ra, attr.OperationRenew)
 	if err != nil {
 		return nil, false, err
 	}

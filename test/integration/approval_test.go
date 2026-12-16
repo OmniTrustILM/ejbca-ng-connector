@@ -5,6 +5,7 @@ package integration
 import (
 	"crypto/x509/pkix"
 	"net/http"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -16,6 +17,7 @@ import (
 const (
 	reasonRejected  = "An EJBCA administrator rejected the approval request"
 	reasonNotIssued = "EJBCA approved the request but could not issue the certificate"
+	reasonChanged   = "Another request changed the EJBCA end entity before this one was finished: submit the request again"
 )
 
 // approvalFlow returns a flow through an RA profile on the approval
@@ -98,6 +100,29 @@ func TestApproval_SecondRequestWhileWaiting(t *testing.T) {
 	requestIssue(t, f, cn)
 	status, body := f.post(certificatesPath+"/issue", f.signRequest(pkcs10For(t, cn), mdl.CERTIFICATEREQUESTFORMAT_PKCS10))
 	requireProblem(t, status, body, http.StatusConflict, "POLICY_VIOLATION", "already waiting")
+}
+
+// TestApproval_LaterWriteRefusesFinalize: a second approved request replaces
+// the end entity of the first before the first is finished. The first must not
+// get the certificate of the second.
+func TestApproval_LaterWriteRefusesFinalize(t *testing.T) {
+	e := st.ejbca
+	f := newCNFlow(t, e.CPApproval)
+	cn := unique("it-later")
+	request := func(org string) []mdl.MetadataAttribute {
+		req := pkcs10(t, csr{subject: pkix.Name{CommonName: cn, Organization: []string{org}, Country: []string{"CZ"}}})
+		meta := f.issue(f.signRequest(req, mdl.CERTIFICATEREQUESTFORMAT_PKCS10), http.StatusAccepted).Meta
+		e.approve(t, approvalID(t, meta))
+		return meta
+	}
+	first, second := request("First"), request("Second")
+
+	requireStatus(t, f.status("issue", first), mdl.CERTIFICATEOPERATIONSTATUSV3_FAILED, reasonChanged)
+	done := f.status("issue", second)
+	requireStatus(t, done, mdl.CERTIFICATEOPERATIONSTATUSV3_COMPLETED, "")
+	if got := certificate(t, done.CertificateData).Subject.Organization; !slices.Equal(got, []string{"Second"}) {
+		t.Errorf("second certificate organization %v", got)
+	}
 }
 
 func TestApproval_CRMFRefused(t *testing.T) {

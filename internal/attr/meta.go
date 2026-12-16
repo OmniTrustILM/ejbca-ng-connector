@@ -58,6 +58,13 @@ func ApprovalMeta(op Operation, requestID int) []mdl.MetadataAttribute {
 	}
 }
 
+// EnrollmentMeta returns the metadata that carries the nonce of an issue or
+// renewal that waits for an approval: its enrollment password is derived from
+// it again once EJBCA approved the request.
+func EnrollmentMeta(nonce string) []mdl.MetadataAttribute {
+	return []mdl.MetadataAttribute{stringMeta(uuidMetaEnrollmentNonce, NameMetaEnrollmentNonce, "Enrollment nonce", nonce)}
+}
+
 // RevocationMeta returns the metadata that names the certificate of a
 // revocation that waits for an approval.
 func RevocationMeta(issuerDN, serialHex string) []mdl.MetadataAttribute {

@@ -117,6 +117,8 @@ func TestFault_Mapping(t *testing.T) {
 		"fault-EjbcaException-BAD_REQUEST_SIGNATURE.xml":                                           soap.ErrBadRequestSignature,
 		"fault-EjbcaException-CERTIFICATE_WITH_THIS_SUBJECTDN_ALREADY_EXISTS_FOR_ANOTHER_USER.xml": soap.ErrSubjectDNNotUnique,
 		"fault-EjbcaException-CERTIFICATE_FOR_THIS_KEY_ALREADY_EXISTS_FOR_ANOTHER_USER.xml":        soap.ErrPublicKeyNotUnique,
+		"fault-EjbcaException-LOGIN_ERROR.xml":                                                     soap.ErrLoginRefused,
+		"fault-EjbcaException-USER_WRONG_STATUS.xml":                                               soap.ErrLoginRefused,
 		"fault-AlreadyRevokedException.xml":                                                        soap.ErrAlreadyRevoked,
 		"fault-EjbcaException-INTERNAL_SOMETHING_NEW.xml":                                          soap.ErrUnknown,
 		"fault-IllegalQueryException.xml":                                                          soap.ErrUnknown,

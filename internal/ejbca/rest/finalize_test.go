@@ -165,6 +165,32 @@ func TestFinalize_ServiceDisabled(t *testing.T) {
 	}
 }
 
+// TestFinalize_LoginRefused tells the refusal of the end entity's password or
+// status from the other 403 answers.
+func TestFinalize_LoginRefused(t *testing.T) {
+	for name, tc := range map[string]struct {
+		status  int
+		text    string
+		refused bool
+	}{
+		"password":        {http.StatusForbidden, "Wrong username or password", true},
+		"password, older": {http.StatusForbidden, "Got request for user with invalid password: alice.", true},
+		"status":          {http.StatusForbidden, "Got request with status INITIALIZED (20). Status NEW, FAILED or INPROCESS required: alice.", true},
+		"not authorized":  {http.StatusForbidden, "Not authorized to resource /ca/1/.", false},
+		"other status":    {http.StatusBadRequest, "Got request for user with invalid password: alice.", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var got []byte
+			c := finalizeServer(t, tc.status, `{"error_code":403,"error_message":"`+tc.text+`"}`, &got)
+			_, _, err := c.Finalize(context.Background(), 1234, "pw")
+			var se *rest.StatusError
+			require.ErrorAs(t, err, &se)
+			assert.Equal(t, tc.refused, se.LoginRefused)
+			assert.NotContains(t, err.Error(), "alice")
+		})
+	}
+}
+
 func TestFinalize_PasswordScrubbed(t *testing.T) {
 	var logs bytes.Buffer
 	prev := slog.Default()

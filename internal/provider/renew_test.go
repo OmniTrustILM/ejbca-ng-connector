@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"net/http"
+	"slices"
 	"testing"
 
 	mdl "github.com/OmniTrustILM/go-sdk/connector/model/authority/v3"
@@ -12,7 +13,6 @@ import (
 
 	"github.com/OmniTrustILM/ejbca-ng-connector/internal/attr"
 	"github.com/OmniTrustILM/ejbca-ng-connector/internal/ejbca/soap"
-	"github.com/OmniTrustILM/ejbca-ng-connector/internal/passwd"
 )
 
 // existingUser is the end entity of the certificate being renewed.
@@ -44,7 +44,7 @@ func TestRenew_FromMeta(t *testing.T) {
 	assert.Contains(t, string(find(t, *calls, "findUser").raw), "<matchvalue>ee-alice</matchvalue>")
 	want := existingUser
 	want.Status = soap.StatusNew
-	want.Password = passwd.Password(enrollmentKey, "ee-alice")
+	want.Password = editedPassword(t, *calls)
 	want.CertificateProfileName = "SERVER"
 	want.ExtendedInformation = []soap.ExtendedInformation{{Name: "1.2.3.4", Value: "blue"}, csrEntry(csr)}
 	assert.Equal(t, want, editedUser(t, *calls), "subject, SAN, email and extension data kept; certificate profile from the RA profile")
@@ -170,7 +170,7 @@ func TestRenew_StructuredContent(t *testing.T) {
 	assert.Equal(t, []string{"getProfile", "findUser", "editUser", "pkcs10Request"}, ops(*calls))
 	want := existingUser
 	want.Status = soap.StatusNew
-	want.Password = passwd.Password(enrollmentKey, "ee-alice")
+	want.Password = editedPassword(t, *calls)
 	want.CertificateProfileName = "SERVER"
 	want.SubjectDN = "CN=alice-new,O=Acme Labs"
 	want.SubjectAltName = "dNSName=new.example"
@@ -230,7 +230,8 @@ func TestRenew_WaitingForApproval(t *testing.T) {
 
 	resp, accepted, err := enrollProvider(t).Renew(context.Background(), renewRequest(e, t, csr))
 	requireWaiting(t, resp, accepted, err,
-		append(attr.CertificateMeta("ee-alice", testRA), attr.ApprovalMeta(attr.OperationRenew, waitingID)...))
+		slices.Concat(attr.CertificateMeta("ee-alice", testRA), attr.ApprovalMeta(attr.OperationRenew, waitingID),
+			attr.EnrollmentMeta(enrollmentNonce(t, resp))))
 
 	assert.Equal(t, []string{"findUser", "editUser"}, ops(*calls))
 	assert.Equal(t, []soap.ExtendedInformation{{Name: "1.2.3.4", Value: "blue"}, csrEntry(csr)},
@@ -267,7 +268,7 @@ func TestRenew_CVC(t *testing.T) {
 	requireIssuedType(t, resp, accepted, err, cert, "ee-alice", mdl.CERTIFICATETYPE_CVC)
 
 	assert.Equal(t, []string{"findUser", "editUser", "cvcRequest"}, ops(*calls))
-	password := passwd.Password(enrollmentKey, "ee-alice")
+	password := editedPassword(t, *calls)
 	want := existing
 	want.Status = soap.StatusNew
 	want.Password = password
