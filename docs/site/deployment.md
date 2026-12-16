@@ -70,7 +70,7 @@ The connector reads its configuration from the environment. Empty variables take
 | `EJBCA_HTTP_TIMEOUT` | `30s` | `config.ejbcaHttpTimeout` | How long one call to EJBCA may run, as a duration with a unit. Keep it below the Core connector response timeout, 35s by default. The connector's HTTP write deadline is five times this value plus 10s, at most 24h, so an issue or renewal still answers when each of its EJBCA calls takes this long. |
 | `EJBCA_SEARCH_PAGE_SIZE` | `100` | `config.ejbcaSearchPageSize` | Certificates per EJBCA search request. EJBCA serves at most its maximum query count (500 by default); a larger value makes the discovery read at that size. |
 | `TRUSTED_CERTIFICATES` | unset | `trusted.certificates` | Additional CA certificates, PEM-encoded and concatenated, trusted for outbound TLS to every EJBCA. Read from a Secret, key `ca.crt`. |
-| `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` | unset | `httpProxy`, `httpsProxy`, `noProxy` | Outbound proxy, honored by the Go HTTP transport. |
+| `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` | unset | `httpProxy`, `httpsProxy`, `noProxy` | Outbound proxy, honored by the Go HTTP transport. The proxy URL must start with `http://` or `socks5://`: calls to EJBCA through an `https://` proxy are refused, because the proxy would receive the client certificate. |
 | `OTEL_SERVICE_NAME` | `ejbca-ng-connector` | `otel.serviceName` | OpenTelemetry service name of logs and traces. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | unset | `otel.exporterOtlpEndpoint` | OTLP collector base URL; traces are exported when it or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` is set. |
 | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | unset | `additionalEnv` | Full OTLP URL for traces, used as is. |

@@ -137,3 +137,17 @@ func TestClients_Close(t *testing.T) {
 	require.NoError(t, c.REST.Do(context.Background(), http.MethodGet, "/v1/x", nil, nil))
 	assert.Equal(t, int32(2), opened.Load(), "Close dropped the idle connection")
 }
+
+func TestNew_RefusesHTTPSProxy(t *testing.T) {
+	base := http.DefaultTransport.(*http.Transport)
+	proxy := base.Proxy
+	t.Cleanup(func() { base.Proxy = proxy })
+	base.Proxy = http.ProxyURL(&url.URL{Scheme: "https", Host: "proxy.example.com"})
+	srv := httptest.NewTLSServer(http.NotFoundHandler())
+	defer srv.Close()
+
+	c, err := ejbca.New(tlsAuthority(t, srv), newTrust(t), testConfig())
+	require.NoError(t, err)
+	_, err = c.SOAP.Version(context.Background())
+	assert.ErrorIs(t, err, ejbca.ErrHTTPSProxy)
+}

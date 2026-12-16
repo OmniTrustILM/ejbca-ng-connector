@@ -157,3 +157,9 @@ func (b fixedResponse) RoundTrip(*http.Request) (*http.Response, error) {
 		Body:       io.NopCloser(bytes.NewReader(b)),
 	}, nil
 }
+
+func TestFromEJBCA_HTTPSProxy(t *testing.T) {
+	err := problem.FromEJBCA(&url.Error{Op: "Post", URL: "https://ejbca.example.com", Err: ejbca.ErrHTTPSProxy})
+	assert.ErrorIs(t, err, ejbca.ErrHTTPSProxy)
+	assert.Contains(t, err.Error(), "NO_PROXY")
+}

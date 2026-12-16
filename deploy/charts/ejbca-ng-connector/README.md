@@ -83,7 +83,7 @@ Every parameter, with its default, is in [values.yaml](values.yaml).
 | `otel.exporterOtlpEndpoint` | `""` | `OTEL_EXPORTER_OTLP_ENDPOINT`; tracing exports nothing until this is set. |
 | `tracing.samplingProbability` | `"1.0"` | `TRACING_SAMPLING_PROBABILITY`, a ratio in `[0, 1]`. |
 | `trusted.certificates` | `""` | `TRUSTED_CERTIFICATES`: PEM bundle trusted for outbound TLS to EJBCA; rendered into its own Secret. |
-| `httpProxy` / `httpsProxy` / `noProxy` | `""` | `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY`; honored by Go's HTTP transport. |
+| `httpProxy` / `httpsProxy` / `noProxy` | `""` | `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY`; honored by Go's HTTP transport. An `https://` proxy URL is refused for EJBCA calls. |
 | `secret.data` | `{}` | Extra key/value data rendered into this connector's own Secret and injected as environment variables. |
 | `serviceAccount.create` | `true` | Whether to create a ServiceAccount. |
 | `serviceAccount.name` | `""` | ServiceAccount name; generated from the release name when empty. |

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 
 	"github.com/OmniTrustILM/ejbca-ng-connector/internal/attr"
 	"github.com/OmniTrustILM/ejbca-ng-connector/internal/config"
@@ -43,6 +44,7 @@ func New(a attr.Authority, trust *tlstrust.Trust, cfg config.Config) (*Clients, 
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.TLSClientConfig = tlsConfig
+	transport.Proxy = withoutHTTPSProxy(transport.Proxy)
 	var rt http.RoundTripper = transport
 	if a.TrustUnresolved {
 		rt = trustUnresolvedTransport{transport}
@@ -60,6 +62,22 @@ func New(a attr.Authority, trust *tlstrust.Trust, cfg config.Config) (*Clients, 
 		REST:      rest.New(hc, base+restPath),
 		transport: transport,
 	}, nil
+}
+
+// ErrHTTPSProxy marks a call refused because the configured proxy is itself
+// reached over TLS.
+var ErrHTTPSProxy = errors.New("the outbound proxy URL uses https")
+
+// withoutHTTPSProxy refuses the https proxies next selects: the transport
+// would present the client certificate to such a proxy too.
+func withoutHTTPSProxy(next func(*http.Request) (*url.URL, error)) func(*http.Request) (*url.URL, error) {
+	return func(req *http.Request) (*url.URL, error) {
+		u, err := next(req)
+		if err == nil && u != nil && u.Scheme == "https" {
+			return nil, ErrHTTPSProxy
+		}
+		return u, err
+	}
 }
 
 // ErrTrustUnresolved marks a failed TLS handshake with an unknown authority

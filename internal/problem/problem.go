@@ -46,6 +46,8 @@ const (
 	detailUnexpected  = "EJBCA returned an unexpected answer"
 	detailServerTrust = "The EJBCA server certificate is not trusted or does not match the host: check " +
 		attr.NameTrustedCertificates + " and " + attr.NameEjbcaURL
+	detailHTTPSProxy = "The connector's outbound proxy URL uses https, which would give the proxy the client certificate: " +
+		"set HTTPS_PROXY to an http or socks5 URL, or add the EJBCA host to NO_PROXY"
 	detailTrustUnresolved = "The EJBCA server certificate is not trusted: the request carried " +
 		attr.NameTrustedCertificates + " without its content, so only the connector's configured trusted " +
 		"certificates apply; set TRUSTED_CERTIFICATES on the connector or check " + attr.NameEjbcaURL
@@ -89,6 +91,9 @@ func FromEJBCA(err error) error {
 	if errors.Is(err, rest.ErrMalformedResponse) || errors.Is(err, rest.ErrResponseTooLarge) ||
 		errors.Is(err, ejbca.ErrUnknownVersion) {
 		return upstream()
+	}
+	if errors.Is(err, ejbca.ErrHTTPSProxy) {
+		return connectionFailed(detailHTTPSProxy).WithCause(err)
 	}
 	if errors.Is(err, ejbca.ErrTrustUnresolved) {
 		return connectionFailed(detailTrustUnresolved).WithCause(err)
