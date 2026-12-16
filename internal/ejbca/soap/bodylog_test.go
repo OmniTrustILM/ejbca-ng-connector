@@ -22,7 +22,7 @@ type pkcs10Request struct {
 func (r *pkcs10Request) Secrets() []string { return []string{r.Password} }
 
 const keystoreResponse = `<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>
-<ns2:pkcs12ReqResponse xmlns:ns2="http://ws.protocol.core.ejbca.org/"><return><keystoreData>S0VZU1RPUkUtQllURVM=</keystoreData></return></ns2:pkcs12ReqResponse>
+<ns2:pkcs10RequestResponse xmlns:ns2="http://ws.protocol.core.ejbca.org/"><return><keystoreData>S0VZU1RPUkUtQllURVM=</keystoreData></return></ns2:pkcs10RequestResponse>
 </soap:Body></soap:Envelope>`
 
 func TestDebugBodyLog_ScrubsSecrets(t *testing.T) {

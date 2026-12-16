@@ -89,6 +89,7 @@ func TestEnvelope_RoundTrip(t *testing.T) {
 	assert.Empty(t, have.Args)
 
 	// Arguments are unqualified children with escaped text.
+	c, got = server(t, http.StatusOK, fixture(t, "findUser-empty-response.xml"))
 	var req findUserRequest
 	req.Arg0.MatchValue = `a<b&"c"`
 	var resp struct{}
@@ -203,4 +204,33 @@ func TestCall_RequestNotEncodable(t *testing.T) {
 	err := c.Call(context.Background(), "x", make(chan int), nil)
 	require.Error(t, err)
 	assert.True(t, strings.Contains(err.Error(), "encode"), err.Error())
+}
+
+// TestCall_RequiresOperationResponse: without EJBCA's own response element a
+// call such as revokeCert, which returns nothing, did not succeed.
+func TestCall_RequiresOperationResponse(t *testing.T) {
+	const ws = ` xmlns="http://ws.protocol.core.ejbca.org/"`
+	for name, tc := range map[string]struct {
+		body string
+		ok   bool
+	}{
+		"empty body":         {body: ""},
+		"other operation":    {body: `<editUserResponse` + ws + `/>`},
+		"other namespace":    {body: `<revokeCertResponse xmlns="urn:other"/>`},
+		"no namespace":       {body: `<revokeCertResponse/>`},
+		"two responses":      {body: `<revokeCertResponse` + ws + `/><revokeCertResponse` + ws + `/>`},
+		"operation response": {body: `<revokeCertResponse` + ws + `/>`, ok: true},
+		"prefix on envelope": {body: `<ws:revokeCertResponse/>`, ok: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, _ := server(t, http.StatusOK, []byte(`<soap:Envelope xmlns:soap="`+soapEnvNS+
+				`" xmlns:ws="http://ws.protocol.core.ejbca.org/"><soap:Body>`+tc.body+`</soap:Body></soap:Envelope>`))
+			err := c.Call(context.Background(), "revokeCert", nil, nil)
+			if tc.ok {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorIs(t, err, soap.ErrUnknown)
+		})
+	}
 }

@@ -46,7 +46,8 @@ func New(hc *http.Client, endpoint string) *Client {
 }
 
 // Call invokes op with req as its argument element content (nil for none) and
-// decodes the response element into resp. A SOAP fault is returned as one of
+// decodes the response element into resp (nil for an operation that returns
+// nothing). An answer without that element is ErrUnknown. A SOAP fault is returned as one of
 // the package's typed errors; a transport failure is returned as the HTTP
 // client reported it.
 func (c *Client) Call(ctx context.Context, op string, req, resp any) error {
@@ -111,7 +112,10 @@ func encodeEnvelope(op string, req any) ([]byte, error) {
 type responseEnvelope struct {
 	XMLName xml.Name `xml:"http://schemas.xmlsoap.org/soap/envelope/ Envelope"`
 	Body    struct {
-		Fault   *fault `xml:"http://schemas.xmlsoap.org/soap/envelope/ Fault"`
+		Fault    *fault `xml:"http://schemas.xmlsoap.org/soap/envelope/ Fault"`
+		Elements []struct {
+			XMLName xml.Name
+		} `xml:",any"`
 		Content []byte `xml:",innerxml"`
 	} `xml:"http://schemas.xmlsoap.org/soap/envelope/ Body"`
 }
@@ -134,6 +138,10 @@ func decodeEnvelope(ctx context.Context, op string, status int, raw []byte, resp
 	}
 	if status != http.StatusOK {
 		return fmt.Errorf("%w: %s answered HTTP %d without a SOAP fault", ErrUnknown, op, status)
+	}
+	want := xml.Name{Space: Namespace, Local: op + "Response"}
+	if len(env.Body.Elements) != 1 || env.Body.Elements[0].XMLName != want {
+		return fmt.Errorf("%w: %s answered without its response element", ErrUnknown, op)
 	}
 	if resp == nil {
 		return nil
