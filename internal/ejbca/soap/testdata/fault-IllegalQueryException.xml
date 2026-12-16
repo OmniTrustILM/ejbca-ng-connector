@@ -1,0 +1,13 @@
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <soap:Fault>
+      <faultcode>soap:Server</faultcode>
+      <faultstring>Query with internal table name UserData is illegal.</faultstring>
+      <detail>
+        <ns2:IllegalQueryException xmlns:ns2="http://ws.protocol.core.ejbca.org/">
+          <message>Query with internal table name UserData is illegal.</message>
+        </ns2:IllegalQueryException>
+      </detail>
+    </soap:Fault>
+  </soap:Body>
+</soap:Envelope>

@@ -1,0 +1,14 @@
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <ns2:getAuthorizedEndEntityProfilesResponse xmlns:ns2="http://ws.protocol.core.ejbca.org/">
+      <return>
+        <id>1</id>
+        <name>EMPTY</name>
+      </return>
+      <return>
+        <id>1234567</id>
+        <name>Server EEP</name>
+      </return>
+    </ns2:getAuthorizedEndEntityProfilesResponse>
+  </soap:Body>
+</soap:Envelope>

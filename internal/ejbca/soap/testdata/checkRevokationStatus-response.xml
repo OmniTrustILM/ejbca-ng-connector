@@ -1,0 +1,12 @@
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <ns2:checkRevokationStatusResponse xmlns:ns2="http://ws.protocol.core.ejbca.org/">
+      <return>
+        <certificateSN>7F3A0B</certificateSN>
+        <issuerDN>CN=Management CA,O=Acme</issuerDN>
+        <reason>1</reason>
+        <revocationDate>2026-12-14T13:47:09Z</revocationDate>
+      </return>
+    </ns2:checkRevokationStatusResponse>
+  </soap:Body>
+</soap:Envelope>

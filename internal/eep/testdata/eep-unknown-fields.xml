@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<java version="1.8.0_402" class="java.beans.XMLDecoder">
+ <object class="java.util.LinkedHashMap">
+  <void method="put">
+   <string>version</string>
+   <float>20.0</float>
+  </void>
+  <void method="put">
+   <string>SUBJECTDNFIELDORDER</string>
+   <object class="java.util.ArrayList">
+    <void method="add">
+     <int>50000</int>
+    </void>
+    <void method="add">
+     <int>1010000</int>
+    </void>
+    <void method="add">
+     <int>2500000</int>
+    </void>
+    <void method="add">
+     <int>90000</int>
+    </void>
+   </object>
+  </void>
+  <void method="put">
+   <string>SUBJECTALTNAMEFIELDORDER</string>
+   <object class="java.util.ArrayList">
+    <void method="add">
+     <int>180000</int>
+    </void>
+    <void method="add">
+     <int>250000</int>
+    </void>
+    <void method="add">
+     <int>410000</int>
+    </void>
+    <void method="add">
+     <int>7770000</int>
+    </void>
+   </object>
+  </void>
+  <void method="put">
+   <int>5</int>
+   <string></string>
+  </void>
+  <void method="put">
+   <int>1000005</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>2000005</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>3000005</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>101</int>
+   <string></string>
+  </void>
+  <void method="put">
+   <int>1000101</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>2000101</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>3000101</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>250</int>
+   <string></string>
+  </void>
+  <void method="put">
+   <int>1000250</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>2000250</int>
+   <boolean>false</boolean>
+  </void>
+  <void method="put">
+   <int>3000250</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>9</int>
+   <string></string>
+  </void>
+  <void method="put">
+   <int>1000009</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>2000009</int>
+   <boolean>false</boolean>
+  </void>
+  <void method="put">
+   <int>3000009</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>18</int>
+   <string></string>
+  </void>
+  <void method="put">
+   <int>1000018</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>2000018</int>
+   <boolean>false</boolean>
+  </void>
+  <void method="put">
+   <int>3000018</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>25</int>
+   <string></string>
+  </void>
+  <void method="put">
+   <int>1000025</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>2000025</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>3000025</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>41</int>
+   <string></string>
+  </void>
+  <void method="put">
+   <int>1000041</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>2000041</int>
+   <boolean>false</boolean>
+  </void>
+  <void method="put">
+   <int>3000041</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>777</int>
+   <string></string>
+  </void>
+  <void method="put">
+   <int>1000777</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>2000777</int>
+   <boolean>false</boolean>
+  </void>
+  <void method="put">
+   <int>3000777</int>
+   <boolean>true</boolean>
+  </void>
+ </object>
+</java>

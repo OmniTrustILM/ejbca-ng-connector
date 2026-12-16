@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<java version="1.8.0_402" class="java.beans.XMLDecoder">
+ <object class="java.util.LinkedHashMap">
+  <void method="put">
+   <string>version</string>
+   <float>20.0</float>
+  </void>
+  <void method="put">
+   <string>SUBJECTDNFIELDORDER</string>
+   <object class="java.util.ArrayList">
+    <void method="add">
+     <int>50000</int>
+    </void>
+   </object>
+  </void>
+  <void method="put">
+   <string>SUBJECTALTNAMEFIELDORDER</string>
+   <object class="java.util.ArrayList">
+   </object>
+  </void>
+  <void method="put">
+   <int>5</int>
+   <string></string>
+  </void>
+  <void method="put">
+   <int>1000005</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>2000005</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>3000005</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>26</int>
+   <string>example.com</string>
+  </void>
+  <void method="put">
+   <int>1000026</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>2000026</int>
+   <boolean>true</boolean>
+  </void>
+  <void method="put">
+   <int>3000026</int>
+   <boolean>true</boolean>
+  </void>
+ </object>
+</java>

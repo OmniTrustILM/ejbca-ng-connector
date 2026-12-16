@@ -1,0 +1,24 @@
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <ns2:findUserResponse xmlns:ns2="http://ws.protocol.core.ejbca.org/">
+      <return>
+        <caName>Management CA</caName>
+        <certificateProfileName>ENDUSER</certificateProfileName>
+        <clearPwd>false</clearPwd>
+        <email>alice@example.com</email>
+        <endEntityProfileName>EMPTY</endEntityProfileName>
+        <extendedInformation>
+          <name>customdata_team</name>
+          <value>blue</value>
+        </extendedInformation>
+        <keyRecoverable>false</keyRecoverable>
+        <sendNotification>true</sendNotification>
+        <status>10</status>
+        <subjectAltName>dNSName=a.example</subjectAltName>
+        <subjectDN>CN=alice,O=Acme</subjectDN>
+        <tokenType>USERGENERATED</tokenType>
+        <username>ee-alice</username>
+      </return>
+    </ns2:findUserResponse>
+  </soap:Body>
+</soap:Envelope>

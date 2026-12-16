@@ -1,38 +1,18 @@
-HELP.md
-target/
-!.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
-
-### STS ###
-.apt_generated
-.classpath
-.factorypath
-.project
-.settings
-.springBeans
-.sts4-cache
-
-### IntelliJ IDEA ###
-.idea
-*.iws
-*.iml
-*.ipr
-
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
+/ejbca-ng-connector
+*.test
+coverage.out
+coverage.html
+golangci-lint-report.xml
+.scannerwork/
 /dist/
-/nbdist/
-/.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
-
-### VS Code ###
+.idea/
 .vscode/
-
 .DS_Store
-
-### Superpowers working docs (local only, not committed) ###
 docs/superpowers/
+.superpowers/
+
+# Downloaded Helm chart dependencies
+deploy/charts/*/charts/*.tgz
+
+# Integration suite keep-mode output
+test/integration/.ejbca/

@@ -1,0 +1,5 @@
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <ns2:revokeCertResponse xmlns:ns2="http://ws.protocol.core.ejbca.org/"/>
+  </soap:Body>
+</soap:Envelope>

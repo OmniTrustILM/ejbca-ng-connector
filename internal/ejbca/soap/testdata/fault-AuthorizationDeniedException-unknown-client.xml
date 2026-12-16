@@ -1,0 +1,1 @@
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><soap:Fault><faultcode>soap:Server</faultcode><faultstring>Error no client certificate or OAuth token received used for authentication.</faultstring><detail><ns1:AuthorizationDeniedException xmlns:ns1="http://ws.protocol.core.ejbca.org/"/></detail></soap:Fault></soap:Body></soap:Envelope>

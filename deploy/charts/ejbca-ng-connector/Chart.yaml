@@ -1,0 +1,30 @@
+annotations:
+  category: trustLifecycleManagement
+apiVersion: v2
+appVersion: "2.0.0"
+description: A Helm chart for the EJBCA Authority Provider v3 and Discovery Provider v2 connector for the ILM platform.
+home: https://github.com/OmniTrustILM/ejbca-ng-connector
+icon: https://github.com/OmniTrustILM.png
+dependencies:
+  - name: ilm-lib
+    repository: oci://hub.omnitrustregistry.com/ilm-helm
+    version: 1.4.2-1
+name: ejbca-ng-connector
+keywords:
+  - ilm
+  - trust
+  - management
+  - lifecycle
+  - platform
+  - ejbca
+  - authority
+  - discovery
+  - provider
+maintainers:
+  - name: OmniTrustILM
+    email: ilm@omnitrust.com
+    url: https://github.com/OmniTrustILM/ejbca-ng-connector
+type: application
+sources:
+  - https://github.com/OmniTrustILM/ejbca-ng-connector
+version: 2.0.0-develop

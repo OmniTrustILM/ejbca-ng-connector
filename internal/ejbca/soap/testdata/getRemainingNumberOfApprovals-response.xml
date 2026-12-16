@@ -1,0 +1,7 @@
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <ns2:getRemainingNumberOfApprovalsResponse xmlns:ns2="http://ws.protocol.core.ejbca.org/">
+      <return>2</return>
+    </ns2:getRemainingNumberOfApprovalsResponse>
+  </soap:Body>
+</soap:Envelope>

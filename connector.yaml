@@ -1,0 +1,201 @@
+apiVersion: catalog.otilm.com/v1
+kind: Connector
+metadata:
+  id: ejbca-ng-connector
+  name: EJBCA Connector
+  description: Issues, renews and revokes certificates through EJBCA over its Web Service and REST APIs and discovers the certificates EJBCA holds.
+  vendor: OmniTrust
+  license: Apache-2.0
+  owner: { team: OmniTrustILM/connectors }
+  support: official
+  keywords: [ejbca, keyfactor, authority, discovery]
+  lifecycle: preview
+  repository: https://github.com/OmniTrustILM/ejbca-ng-connector
+spec:
+  capabilities:
+    v2:
+      interfaces:
+        - code: authority
+          version: v3
+          features: [stateless, certificateRequestStructured, certificateIdentityOverride, certificateRegistration, certificateStatusPolling]
+        - code: discovery
+          version: v2
+          features: [stateless, discoveryIncremental, discoveryStopResume]
+        - code: health
+          version: v2
+          features: []
+        - code: info
+          version: v2
+          features: []
+        - code: metrics
+          version: v1
+          features: []
+  compatibility:
+    platform: "^2.21.0"
+    operator: "^1.0.0"
+    architectures: [amd64, arm64]
+    targets:
+      - name: EJBCA
+        versions: "8.0 or later"
+        notes: "The protocols Web Service, REST Certificate Management and REST Certificate Management V2 must be enabled; the connector authenticates with a client certificate that an EJBCA role authorizes."
+  registration:
+    defaultName: EJBCA-NG
+    authTypes: [none]
+  requirements:
+    database: false
+    egress: "HTTPS to the EJBCA web services and REST API of each authority"
+  operations:
+    multipleReplicas: true
+    rollout: rolling
+    upgrade: unattended
+    durableSecrets: [EJBCA_ENROLLMENT_PASSWORD_KEY]
+  sizing:
+    basis: estimated
+    replicas: { minimum: 1, highAvailability: 2 }
+    containers:
+      - name: connector
+        requests: { cpu: 100m, memory: 128Mi, ephemeral-storage: 128Mi }
+        limits: { memory: 256Mi, ephemeral-storage: 256Mi }
+    storage: { ephemeral: 128Mi }
+  docs: { path: docs/site }
+  deployment:
+    kubernetes:
+      image: hub.omnitrustregistry.com/ilm/ejbca-ng-connector
+      chart:
+        name: ejbca-ng-connector
+        path: deploy/charts/ejbca-ng-connector
+      operator:
+        manifest: deploy/operator/ejbca-ng-connector.connector.yaml
+      port: 8080
+      parameters:
+        - name: PORT
+          title: Listen port
+          description: Port the connector listens on. Keep it equal to the Service port.
+          type: integer
+          default: 8080
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: PORT }
+        - name: LOG_LEVEL
+          title: Log level
+          description: Verbosity of the connector log.
+          type: enum
+          default: INFO
+          allowedValues: [DEBUG, INFO, WARN, ERROR]
+          required: false
+          secret: false
+          advanced: false
+          bind: { env: LOG_LEVEL }
+        - name: EJBCA_ENROLLMENT_PASSWORD_KEY
+          title: Enrollment password key
+          description: Key from which the connector derives the enrollment password of each EJBCA end entity. Every replica needs the same value, and it must be kept when the connector is reinstalled. Read from a Secret you create, here named ejbca-ng-connector-enrollment-password.
+          type: string
+          required: true
+          secret: true
+          advanced: false
+          bind: { secretRef: { name: ejbca-ng-connector-enrollment-password, key: enrollment-password-key } }
+        - name: EJBCA_HTTP_TIMEOUT
+          title: EJBCA call timeout
+          description: How long one call to EJBCA may run, as a duration with a unit. Keep it below the Core connector response timeout, 35s by default.
+          type: string
+          default: "30s"
+          required: false
+          secret: false
+          advanced: false
+          bind: { env: EJBCA_HTTP_TIMEOUT }
+        - name: EJBCA_SEARCH_PAGE_SIZE
+          title: Search page size
+          description: Number of certificates the connector asks EJBCA for in one search request. It must not exceed EJBCA's maximum query count (500 by default), or the discovery can end before it has read every certificate.
+          type: integer
+          default: 100
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: EJBCA_SEARCH_PAGE_SIZE }
+        - name: TRUSTED_CERTIFICATES
+          title: Trusted certificates
+          description: Additional CA certificates, PEM-encoded and concatenated, trusted for outbound TLS to every EJBCA. Read from the Secret the chart creates from trusted.certificates; the name shown is for a release named ejbca-ng-connector.
+          type: string
+          required: false
+          secret: true
+          advanced: false
+          bind: { secretRef: { name: ejbca-ng-connector-trusted-certificates, key: ca.crt } }
+        - name: HTTP_PROXY
+          title: HTTP proxy
+          description: Proxy URL for outbound HTTP requests.
+          type: string
+          default: ""
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: HTTP_PROXY }
+        - name: HTTPS_PROXY
+          title: HTTPS proxy
+          description: Proxy URL for outbound HTTPS requests to EJBCA.
+          type: string
+          default: ""
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: HTTPS_PROXY }
+        - name: NO_PROXY
+          title: Proxy exclusions
+          description: Comma-separated hosts and domains reached without the proxy.
+          type: string
+          default: ""
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: NO_PROXY }
+        - name: OTEL_SERVICE_NAME
+          title: Tracing service name
+          description: Service name attached to structured logs and traces.
+          type: string
+          default: ejbca-ng-connector
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: OTEL_SERVICE_NAME }
+        - name: OTEL_EXPORTER_OTLP_ENDPOINT
+          title: OTLP endpoint
+          description: OTLP collector base URL for trace export. Traces are exported when it or OTEL_EXPORTER_OTLP_TRACES_ENDPOINT is set.
+          type: string
+          default: ""
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: OTEL_EXPORTER_OTLP_ENDPOINT }
+        - name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+          title: OTLP traces endpoint
+          description: Full OTLP URL for trace export, used as is. Overrides OTEL_EXPORTER_OTLP_ENDPOINT for traces and enables export on its own.
+          type: string
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT }
+        - name: OTEL_EXPORTER_OTLP_HEADERS
+          title: OTLP headers
+          description: Headers sent with every OTLP export, as comma-separated key=value pairs, for example an authorization header for the collector. Read from a Secret you create, here named ejbca-ng-connector-otlp; with the chart, add it through additionalEnv with valueFrom.secretKeyRef.
+          type: string
+          required: false
+          secret: true
+          advanced: true
+          bind: { secretRef: { name: ejbca-ng-connector-otlp, key: OTEL_EXPORTER_OTLP_HEADERS } }
+        - name: OTEL_EXPORTER_OTLP_TRACES_HEADERS
+          title: OTLP traces headers
+          description: Headers sent with trace exports only, as comma-separated key=value pairs. Read from a Secret you create, here named ejbca-ng-connector-otlp; with the chart, add it through additionalEnv with valueFrom.secretKeyRef.
+          type: string
+          required: false
+          secret: true
+          advanced: true
+          bind: { secretRef: { name: ejbca-ng-connector-otlp, key: OTEL_EXPORTER_OTLP_TRACES_HEADERS } }
+        - name: TRACING_SAMPLING_PROBABILITY
+          title: Trace sampling ratio
+          description: Trace sampling ratio from 0 to 1.
+          type: string
+          default: "1.0"
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: TRACING_SAMPLING_PROBABILITY }

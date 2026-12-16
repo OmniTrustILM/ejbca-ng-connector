@@ -1,0 +1,10 @@
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <ns2:getAvailableCAsInProfileResponse xmlns:ns2="http://ws.protocol.core.ejbca.org/">
+      <return>
+        <id>-1688117755</id>
+        <name>Management CA</name>
+      </return>
+    </ns2:getAvailableCAsInProfileResponse>
+  </soap:Body>
+</soap:Envelope>

@@ -1,0 +1,7 @@
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <ns2:getLatestCRLResponse xmlns:ns2="http://ws.protocol.core.ejbca.org/">
+      <return>MIGxMFkCAQEwCgYIKoZIzj0EAwIwGjEYMBYGA1UEAwwPRml4dHVyZSBSb290IENBFw0yNjEyMTQxMzQ3MDlaFw0yNzAxMTMxMzQ3MDlaoA4wDDAKBgNVHRQEAwIBATAKBggqhkjOPQQDAgNIADBFAiAovp6/PtHzQERkDK1avjcHaMkJDXYZkGO/VgRwgOxKigIhAOn3/FD8zIHg6e8+cZALutPZXMTXenu5GH4fIXSwTzkg</return>
+    </ns2:getLatestCRLResponse>
+  </soap:Body>
+</soap:Envelope>

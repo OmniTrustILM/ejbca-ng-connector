@@ -1,0 +1,17 @@
+CHART NAME: {{ .Chart.Name }}
+CHART VERSION: {{ .Chart.Version }}
+APP VERSION: {{ .Chart.AppVersion }}
+
+** Please be patient while the chart is being deployed **
+
+ejbca-ng-connector is reachable inside the cluster at:
+  {{ include "ejbca-ng-connector.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.port }}
+
+Health:  /v2/health, /v2/health/readiness, /v2/health/liveness
+Metrics: /v1/metrics
+{{- if not (or .Values.enrollmentPasswordKey.existingSecret (hasKey .Values.secret.data "EJBCA_ENROLLMENT_PASSWORD_KEY")) }}
+
+WARNING: enrollmentPasswordKey.existingSecret is not set. The connector does
+not start without EJBCA_ENROLLMENT_PASSWORD_KEY. Create a Secret holding the
+key and set enrollmentPasswordKey.existingSecret to its name.
+{{- end }}

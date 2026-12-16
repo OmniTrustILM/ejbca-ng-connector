@@ -1,0 +1,13 @@
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <soap:Fault>
+      <faultcode>soap:Server</faultcode>
+      <faultstring>CA with id 1652389506 does not exist.</faultstring>
+      <detail>
+        <ns2:CADoesntExistsException xmlns:ns2="http://ws.protocol.core.ejbca.org/">
+          <message>CA with id 1652389506 does not exist.</message>
+        </ns2:CADoesntExistsException>
+      </detail>
+    </soap:Fault>
+  </soap:Body>
+</soap:Envelope>
