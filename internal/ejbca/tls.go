@@ -90,20 +90,16 @@ func loadJKS(ks attr.Keystore) (tls.Certificate, error) {
 	if err := store.Load(bytes.NewReader(ks.Content), []byte(ks.Password)); err != nil {
 		return tls.Certificate{}, errKeystoreUnreadable
 	}
-	var alias string
-	for _, a := range store.Aliases() {
-		if !store.IsPrivateKeyEntry(a) {
-			continue
+	var keys []string
+	for _, alias := range store.Aliases() {
+		if store.IsPrivateKeyEntry(alias) {
+			keys = append(keys, alias)
 		}
-		if alias != "" {
-			return tls.Certificate{}, errNotOneKeyEntry
-		}
-		alias = a
 	}
-	if alias == "" {
+	if len(keys) != 1 {
 		return tls.Certificate{}, errNotOneKeyEntry
 	}
-	entry, err := store.GetPrivateKeyEntry(alias, []byte(ks.Password))
+	entry, err := store.GetPrivateKeyEntry(keys[0], []byte(ks.Password))
 	if err != nil {
 		return tls.Certificate{}, errKeystoreUnreadable
 	}

@@ -62,13 +62,13 @@ func pkcs12Keystore(t *testing.T, c testCert) []byte {
 	return out
 }
 
-func jksKeystore(t *testing.T, c testCert, privateKeyEntries int) []byte {
+func jksKeystore(t *testing.T, c testCert, aliases ...string) []byte {
 	t.Helper()
 	pkcs8, err := x509.MarshalPKCS8PrivateKey(c.key)
 	require.NoError(t, err)
 	ks := keystore.New()
-	for i := range privateKeyEntries {
-		err = ks.SetPrivateKeyEntry(string(rune('a'+i)), keystore.PrivateKeyEntry{
+	for _, alias := range aliases {
+		err = ks.SetPrivateKeyEntry(alias, keystore.PrivateKeyEntry{
 			CreationTime:     time.Now(),
 			PrivateKey:       pkcs8,
 			CertificateChain: []keystore.Certificate{{Type: "X509", Content: c.der}},
@@ -151,18 +151,32 @@ func TestClientTLS_BERPKCS12Refused(t *testing.T) {
 
 func TestClientTLS_JKS(t *testing.T) {
 	c := newCert(t, "client")
-	cfg, err := ejbca.ClientTLS(authority(t, mdl.KEYSTORETYPE_JKS, jksKeystore(t, c, 1), keystorePassword), newTrust(t))
+	cfg, err := ejbca.ClientTLS(authority(t, mdl.KEYSTORETYPE_JKS, jksKeystore(t, c, "a"), keystorePassword), newTrust(t))
 	require.NoError(t, err)
 	assert.Equal(t, uint16(tls.VersionTLS12), cfg.MinVersion)
 	require.Len(t, cfg.Certificates, 1)
 	assert.Equal(t, c.der, cfg.Certificates[0].Certificate[0])
 }
 
+func TestClientTLS_JKSEmptyAlias(t *testing.T) {
+	c := newCert(t, "client")
+	cfg, err := ejbca.ClientTLS(authority(t, mdl.KEYSTORETYPE_JKS, jksKeystore(t, c, ""), keystorePassword), newTrust(t))
+	require.NoError(t, err)
+	assert.Equal(t, c.der, cfg.Certificates[0].Certificate[0])
+}
+
 func TestClientTLS_JKSNeedsExactlyOnePrivateKey(t *testing.T) {
 	c := newCert(t, "client")
-	_, err := ejbca.ClientTLS(authority(t, mdl.KEYSTORETYPE_JKS, jksKeystore(t, c, 2), keystorePassword), newTrust(t))
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "data_clientKeystore")
+	for name, aliases := range map[string][]string{"none": nil, "two": {"a", "b"}, "two, one without a name": {"", "b"}} {
+		t.Run(name, func(t *testing.T) {
+			content := jksKeystore(t, c, aliases...)
+			// Repeated because the entries are read in random order.
+			for range 20 {
+				_, err := ejbca.ClientTLS(authority(t, mdl.KEYSTORETYPE_JKS, content, keystorePassword), newTrust(t))
+				require.ErrorContains(t, err, "exactly one private key")
+			}
+		})
+	}
 }
 
 func TestClientTLS_WrongPassword(t *testing.T) {
@@ -170,7 +184,7 @@ func TestClientTLS_WrongPassword(t *testing.T) {
 	const wrong = "not-the-password"
 	for name, a := range map[string]attr.Authority{
 		"pkcs12": authority(t, mdl.KEYSTORETYPE_PKCS12, pkcs12Keystore(t, c), wrong),
-		"jks":    authority(t, mdl.KEYSTORETYPE_JKS, jksKeystore(t, c, 1), wrong),
+		"jks":    authority(t, mdl.KEYSTORETYPE_JKS, jksKeystore(t, c, "a"), wrong),
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := ejbca.ClientTLS(a, newTrust(t))
