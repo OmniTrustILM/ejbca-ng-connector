@@ -11,8 +11,9 @@ image:
   registry: hub.omnitrustregistry.com
   repository: ilm
   name: ejbca-ng-connector
-  # Empty defers to the chart's own appVersion; set explicitly (or override
-  # per environment, e.g. ci/develop-values.yaml) to pin a real build.
+  # Empty takes the chart's own appVersion, or develop-latest in a development
+  # version of the chart (*-develop). develop-latest moves with every build: set
+  # a develop-<commit> tag to pin one, or pullPolicy Always to follow it.
   tag: ""
   # Digest to deploy instead of tag, when set.
   digest: ""

@@ -70,8 +70,9 @@ Name of the Secret holding the operator-supplied TRUSTED_CERTIFICATES bundle.
 
 {{/*
 Resolve an image reference from a {registry, repository, name, tag, digest}
-values block (first list element), falling back to the chart's own
-appVersion (second list element) when no tag is set.
+values block (first list element). Without a tag, a release of the chart
+(second list element) takes its appVersion and a development version, whose
+appVersion is not published yet, takes develop-latest.
 */}}
 {{- define "ejbca-ng-connector.imageRef" -}}
 {{- $image := index . 0 -}}
@@ -82,7 +83,8 @@ appVersion (second list element) when no tag is set.
 {{- if $image.digest }}
 {{- printf "%s@%s" $ref $image.digest -}}
 {{- else -}}
-{{- printf "%s:%s" $ref ($image.tag | default $chart.AppVersion | toString) -}}
+{{- $default := ternary "develop-latest" $chart.AppVersion (hasSuffix "-develop" $chart.Version) -}}
+{{- printf "%s:%s" $ref ($image.tag | default $default | toString) -}}
 {{- end -}}
 {{- end -}}
 

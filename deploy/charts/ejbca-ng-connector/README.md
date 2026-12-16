@@ -65,7 +65,7 @@ Every parameter, with its default, is in [values.yaml](values.yaml).
 | `image.registry` | `hub.omnitrustregistry.com` | Container registry hostname. |
 | `image.repository` | `ilm` | Repository path within the registry. |
 | `image.name` | `ejbca-ng-connector` | Image name. |
-| `image.tag` | `""` | Image tag; empty defers to the chart's `appVersion`. |
+| `image.tag` | `""` | Image tag; empty takes the chart's `appVersion`, or `develop-latest` in a `*-develop` version of the chart. |
 | `image.digest` | `""` | Image digest; overrides `image.tag` when set. |
 | `image.pullPolicy` | `IfNotPresent` | Image pull policy. |
 | `image.pullSecrets` | `[]` | Names of image pull secrets. |
