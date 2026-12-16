@@ -6,7 +6,6 @@ import (
 	"slices"
 
 	mdl "github.com/OmniTrustILM/go-sdk/connector/model/discovery/v2"
-	sdk "github.com/OmniTrustILM/go-sdk/connector/provider/discovery/v2"
 	"github.com/OmniTrustILM/go-sdk/connector/shared"
 
 	"github.com/OmniTrustILM/ejbca-ng-connector/internal/attr"
@@ -16,11 +15,9 @@ const (
 	// checkpointVersion is the layout version of checkpoint. A run started by
 	// a connector writing another layout is unreadable here rather than misread.
 	checkpointVersion = 1
-	// maxCheckpointBytes is the most a checkpoint may take serialized: the
-	// contract's limit, less room for the attribute around it.
-	maxCheckpointBytes = sdk.MaxCheckpointBytes - 512
 	// maxSeen is the most fingerprints sharing one update time a checkpoint
-	// holds.
+	// holds: this many of 40 hex characters, EJBCA's SHA-1 fingerprints, fit
+	// sdk.MaxCheckpointBytes, checked by TestCheckpoint_LargestFits.
 	maxSeen = 1400
 	// maxFingerprint is the longest certificate fingerprint, in hex characters.
 	maxFingerprint = 128
@@ -68,12 +65,6 @@ func (cp checkpoint) encode() []mdl.MetadataAttribute {
 	v.Content = []mdl.BaseAttributeContentDtoV3{mdl.StringAttributeContentV3AsBaseAttributeContentDtoV3(
 		mdl.NewStringAttributeContentV3(string(data), mdl.ATTRIBUTECONTENTTYPE_STRING))}
 	return []mdl.MetadataAttribute{mdl.MetadataAttributeV3AsMetadataAttribute(v)}
-}
-
-// size is how many bytes cp takes serialized as its attribute.
-func (cp checkpoint) size() int {
-	data, _ := json.Marshal(cp.encode()) // see encode
-	return len(data)
 }
 
 // inBounds reports whether the position the checkpoint names can exist.

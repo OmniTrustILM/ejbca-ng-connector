@@ -35,11 +35,7 @@ const infoDiscoveryMarkdown = `Discover the X.509 certificates and card verifiab
 
 The discovery reads them through EJBCA's REST Certificate Management V2 API, which must be enabled in EJBCA (System Configuration, Protocol Configuration).
 
-**Only an EJBCA authority of this connector works.** The authority list offers every authority in ILM; one created on another connector is refused. The discovery uses the authority's EJBCA URL, client key store and trusted certificates.
-
-Optionally discover only the certificates of the selected certification authorities, end entity profiles, certificate profiles or statuses. A certificate must match every list you fill, and any entry within one list. Without a status, certificates of every status are discovered, archived ones included.
-
-**Issued after** compares a certificate's notBefore and applies to full runs only.
+Optionally discover only the certificates of the selected certification authorities, end entity profiles, certificate profiles or statuses. A certificate must match every list you fill, and any entry within one list.
 
 Certificates changed after the discovery started are left for the next run.
 `
@@ -94,7 +90,7 @@ func discoveryListAttr(uuid, name, label, desc string) mdl.BaseAttributeDto {
 
 func discoveryStatusesAttr() mdl.BaseAttributeDto {
 	d := newData(uuidDiscoveryStatuses, NameDiscoveryStatuses,
-		"Discover only certificates with these statuses. Without a status, every certificate is discovered.",
+		"Discover only certificates with these statuses. Without a status, certificates of every status are discovered, archived ones included.",
 		mdl.ATTRIBUTECONTENTTYPE_STRING)
 	props := dataProps("Statuses", false, nil)
 	props.List = true

@@ -68,19 +68,21 @@ The descriptor declares these features:
 - EJBCA Community Edition refuses the organization identifier DN field at issuance, although an end
   entity profile can contain it and the connector publishes it; the request is answered with 400.
   EJBCA Enterprise issues it.
-- EJBCA does not index the update time of a certificate, so discovery pages can be slow on a very
-  large EJBCA database.
+- Each discovery page is an EJBCA search filtered and sorted by the update time of the certificates,
+  which EJBCA does not index by default. On a large database a search can exceed EJBCA's maximum query
+  timeout (System Configuration, 10 s by default), and the discovery then fails. Create the index
+  `certificatedata_idx_upd`, which EJBCA's `doc/sql-scripts/create-index-ejbca.sql` has commented out.
 - Certificates that share one update time and fall across a page boundary of an EJBCA search, behind
   certificates the run has already delivered, can be missed by an incremental or full run when EJBCA
   returns them in a different order between two requests. A later full run usually finds them.
 - Filling the certificate profile list of an RA profile makes one SOAP call to EJBCA per end entity
   profile the client certificate can use.
-- With ILM Core 2.21, the RA profile form callbacks receive the trusted certificates of the authority
-  without their content; set `TRUSTED_CERTIFICATES` on the connector for them.
-- With ILM Core 2.21, a revocation that EJBCA holds for approval stays pending in ILM after the
-  approval, because Core does not keep the connector's answer for the status polls.
-- Discovered certificates that EJBCA has revoked show as issued in ILM; the revocation is in the
-  certificate's metadata.
+- With ILM Core 2.21, the RA profile form does not use the trusted certificates of the authority; see
+  [Trust](integration-guide.md#trust).
+- With ILM Core 2.21, a revocation held for approval stays pending in ILM; see
+  [Approvals](integration-guide.md#approvals).
+- With ILM Core 2.21, discovered certificates that EJBCA has revoked show as issued; see
+  [Discovery](integration-guide.md#discovery).
 
 The [integration guide](integration-guide.md) describes these in context.
 

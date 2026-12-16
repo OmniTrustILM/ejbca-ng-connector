@@ -106,7 +106,7 @@ spec:
           bind: { env: EJBCA_HTTP_TIMEOUT }
         - name: EJBCA_SEARCH_PAGE_SIZE
           title: Search page size
-          description: Number of certificates the connector asks EJBCA for in one search request. It must not exceed EJBCA's maximum query count (500 by default), or the discovery can end before it has read every certificate.
+          description: Number of certificates the connector asks EJBCA for in one search request. EJBCA serves at most its maximum query count (500 by default); a larger value makes the discovery read at that size.
           type: integer
           default: 100
           required: false

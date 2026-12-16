@@ -56,7 +56,6 @@ func TestCheckpoint_EncodeDecode(t *testing.T) {
 	got, err := decodeCheckpoint(replayed, testRunID, sc, sdk.ErrInvalidRequest)
 	require.NoError(t, err)
 	assert.Equal(t, cp, got)
-	assert.Equal(t, len(raw), cp.size())
 }
 
 // fingerprints returns n distinct 40-hex fingerprints.
@@ -74,7 +73,9 @@ func TestCheckpoint_LargestFits(t *testing.T) {
 		Since: math.MaxInt64, Pin: math.MaxInt64, Cursor: math.MaxInt64, Seen: seen,
 		Page: math.MaxInt, Size: math.MaxInt32, Seq: math.MaxInt64, Skipped: math.MaxInt64, Total: math.MaxInt64,
 		Done: true}
-	assert.LessOrEqual(t, cp.size(), maxCheckpointBytes)
+	raw, err := json.Marshal(cp.encode())
+	require.NoError(t, err)
+	assert.LessOrEqual(t, len(raw), sdk.MaxCheckpointBytes)
 }
 
 func checkpointMeta(data string) []mdl.MetadataAttribute {

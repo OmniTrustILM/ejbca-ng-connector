@@ -216,11 +216,14 @@ Create a discovery in ILM with the EJBCA discovery provider and fill in:
 | Issued after | Optional. Compares the start of a certificate's validity and applies to full runs only. |
 
 The discovery reads the certificates through the protocol `REST Certificate Management V2`, in pages
-of `EJBCA_SEARCH_PAGE_SIZE` certificates. EJBCA serves at most its maximum query count, 500 by
-default, a page; with a larger value the run notices the smaller pages and reads at EJBCA's size. An
-incremental run starts 15 minutes before the time ILM Core reports as the last discovery, so
-certificates that changed in that margin are read again. Certificates changed after a run started
-are left for the next run. A run can be stopped and resumed.
+of `EJBCA_SEARCH_PAGE_SIZE` certificates (see the
+[configuration reference](deployment.md#configuration-reference)). An incremental run starts 15
+minutes before the time ILM Core reports as the last discovery, so certificates that changed in that
+margin are read again. Certificates changed after a run started are left for the next run. A run can
+be stopped and resumed.
+
+Revoking a CA in EJBCA revokes its certificates without changing their update time, so incremental
+runs do not deliver those revocations. Run a full discovery after revoking a CA.
 
 ILM Core 2.21 shows discovered certificates that EJBCA has revoked as issued: discovery v2 has no
 status field, so the revocation status is only in the metadata of the certificate.
