@@ -232,7 +232,7 @@ func TestProfileContent_RoundTrip(t *testing.T) {
 
 func TestDefinitions(t *testing.T) {
 	defs := attr.Definitions()
-	assert.Len(t, defs, len(attr.AuthorityAttributes())+len(attr.RAProfileAttributes())+len(attr.IssueAttributes(true))+
+	assert.Len(t, defs, len(attr.AuthorityAttributes())+len(attr.RAProfileAttributes())+len(attr.IssueAttributes(&attr.Email{}))+
 		len(attr.DiscoveryAttributes()))
 }
 

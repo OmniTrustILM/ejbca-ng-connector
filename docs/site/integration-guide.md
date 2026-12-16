@@ -165,8 +165,9 @@ while the end entity takes its subject from the structured content; the end enti
 certificate profile must allow that.
 
 The issue form also offers an email address, when the end entity profile uses one, and extension
-data: one `OID=value` per line for custom certificate extensions. EJBCA refuses extension data
-unless the certificate profile has a matching custom certificate extension.
+data. The email address is required when the profile requires it. Extension data is one `OID=value`
+per line for custom certificate extensions; EJBCA refuses it unless the certificate profile has a
+matching custom certificate extension.
 
 When the end entity profile merges its values into web service requests, EJBCA also fills the
 profile's first subject and first alternative name email field from that email address. These fields

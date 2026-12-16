@@ -208,3 +208,33 @@ func TestRequestAttributes_EntityEmailFieldOptional(t *testing.T) {
 	assert.Equal(t, []bool{true, true, true}, required(noMerge), "nothing fills them without merge")
 	assert.Equal(t, []bool{true, true, true}, required(noEmail), "the end entity has no email")
 }
+
+func TestRequestAttributes_RFC822NameValues(t *testing.T) {
+	field := func(modifiable bool, value string, allowed ...string) *mdl.DataAttributeV3 {
+		f := eep.Field{Code: "rfc822Name", SANType: mdl.GENERALNAMETYPE_EMAIL, Instance: 1, Required: true,
+			Modifiable: modifiable, Default: value, Allowed: allowed, EntityEmail: true}
+		return dataAttrs(t, eep.RequestAttributes(eep.Profile{SAN: []eep.Field{f}}))["data_san_rfc822Name"]
+	}
+	domains := field(true, "a.example;b.example")
+	assert.Empty(t, domains.Content, "a domain is not a value to send")
+	assert.Equal(t, "Usually ends with @a.example or @b.example.", domains.GetDescription())
+
+	address := field(true, "me@a.example")
+	assert.Len(t, address.Content, 1)
+	assert.Nil(t, address.Description)
+
+	assert.True(t, field(false, "me@a.example", "me@a.example").Properties.ReadOnly)
+	assert.False(t, field(false, "", "").Properties.ReadOnly, "it takes the end entity's email")
+}
+
+func TestEmailRequired(t *testing.T) {
+	email := func(required bool, value string) *eep.Field {
+		return &eep.Field{Required: required, Modifiable: true, Default: value}
+	}
+	assert.False(t, eep.Profile{}.EmailRequired())
+	assert.False(t, eep.Profile{Email: email(false, "")}.EmailRequired())
+	assert.True(t, eep.Profile{Email: email(true, "")}.EmailRequired())
+	assert.True(t, eep.Profile{Email: email(true, "me@a.example")}.EmailRequired(), "filled only with merge")
+	assert.True(t, eep.Profile{MergeDN: true, Email: email(true, "a.example")}.EmailRequired(), "a domain fills nothing")
+	assert.False(t, eep.Profile{MergeDN: true, Email: email(true, "me@a.example")}.EmailRequired())
+}

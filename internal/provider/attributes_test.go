@@ -46,7 +46,7 @@ func TestDefinitions_ListAndGet(t *testing.T) {
 		require.NoError(t, err, uuid)
 		assert.Equal(t, d, *got)
 	}
-	assert.Len(t, listed, len(attr.AuthorityAttributes())+len(attr.RAProfileAttributes())+len(attr.IssueAttributes(true))+
+	assert.Len(t, listed, len(attr.AuthorityAttributes())+len(attr.RAProfileAttributes())+len(attr.IssueAttributes(&attr.Email{}))+
 		len(attr.DiscoveryAttributes()))
 
 	_, err = p.GetDefinition(ctx, "00000000-0000-0000-0000-000000000000")

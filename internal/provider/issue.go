@@ -14,6 +14,7 @@ import (
 
 	"github.com/OmniTrustILM/ejbca-ng-connector/internal/attr"
 	"github.com/OmniTrustILM/ejbca-ng-connector/internal/cvc"
+	"github.com/OmniTrustILM/ejbca-ng-connector/internal/eep"
 	"github.com/OmniTrustILM/ejbca-ng-connector/internal/ejbca"
 	"github.com/OmniTrustILM/ejbca-ng-connector/internal/ejbca/soap"
 	"github.com/OmniTrustILM/ejbca-ng-connector/internal/passwd"
@@ -50,7 +51,10 @@ func (p *Provider) IssueAttributes(ctx context.Context, req *mdl.CertificateAttr
 	if err != nil {
 		return nil, err
 	}
-	return attr.IssueAttributes(profile.Email != nil), nil
+	if profile.Email == nil {
+		return attr.IssueAttributes(nil), nil
+	}
+	return attr.IssueAttributes(&attr.Email{Required: profile.EmailRequired(), Domains: eep.DomainDescription(*profile.Email)}), nil
 }
 
 // Issue enrolls the request for an EJBCA end entity. A request bound to a

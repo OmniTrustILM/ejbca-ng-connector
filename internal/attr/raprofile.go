@@ -56,7 +56,7 @@ func RAProfileAttributes() []mdl.BaseAttributeDto {
 
 // Definitions returns every attribute definition the connector publishes.
 func Definitions() []mdl.BaseAttributeDto {
-	return slices.Concat(AuthorityAttributes(), RAProfileAttributes(), IssueAttributes(true), DiscoveryAttributes())
+	return slices.Concat(AuthorityAttributes(), RAProfileAttributes(), IssueAttributes(&Email{}), DiscoveryAttributes())
 }
 
 // callbackListAttr builds a required OBJECT list filled by the attribute

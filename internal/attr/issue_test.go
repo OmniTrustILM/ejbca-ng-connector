@@ -1,6 +1,7 @@
 package attr_test
 
 import (
+	"strings"
 	"testing"
 
 	mdl "github.com/OmniTrustILM/go-sdk/connector/model/authority/v3"
@@ -12,7 +13,7 @@ import (
 )
 
 func TestIssueAttributes_Schema(t *testing.T) {
-	defs := attr.IssueAttributes(true)
+	defs := attr.IssueAttributes(&attr.Email{})
 	require.Len(t, defs, 2)
 	for i, want := range []struct {
 		name, uuid string
@@ -35,10 +36,10 @@ func TestIssueAttributes_Schema(t *testing.T) {
 }
 
 func TestIssueAttributes_WithoutEmail(t *testing.T) {
-	defs := attr.IssueAttributes(false)
+	defs := attr.IssueAttributes(nil)
 	require.Len(t, defs, 1)
 	assert.Equal(t, attr.NameExtensionData, defs[0].BaseAttributeDtoV3.DataAttributeV3.Name)
-	assert.Equal(t, attr.IssueAttributes(true)[1], defs[0])
+	assert.Equal(t, attr.IssueAttributes(&attr.Email{})[1], defs[0])
 }
 
 func TestParseIssue(t *testing.T) {
@@ -124,4 +125,10 @@ func TestCertificateMeta(t *testing.T) {
 	assert.False(t, ok)
 	_, ok = attr.MetaValue(attr.CertificateMeta("", ra), attr.NameMetaEjbcaUsername)
 	assert.False(t, ok, "an empty value is absent")
+}
+
+func TestIssueAttributes_RequiredEmail(t *testing.T) {
+	d := attr.IssueAttributes(&attr.Email{Required: true, Domains: "Must end with @a.example."})[0].BaseAttributeDtoV3.DataAttributeV3
+	assert.True(t, d.Properties.Required)
+	assert.True(t, strings.HasSuffix(d.GetDescription(), " Must end with @a.example."))
 }

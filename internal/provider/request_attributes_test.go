@@ -84,8 +84,8 @@ func TestRequestAttributesRoute_Problems(t *testing.T) {
 
 func TestIssueAttributes_EmailOnlyWhenProfileHasEmail(t *testing.T) {
 	for fixture, want := range map[string][]mdl.BaseAttributeDto{
-		"eep-email.xml": attr.IssueAttributes(true),
-		"eep-basic.xml": attr.IssueAttributes(false),
+		"eep-email.xml": attr.IssueAttributes(&attr.Email{Required: true, Domains: "Usually ends with @example.com."}),
+		"eep-basic.xml": attr.IssueAttributes(nil),
 	} {
 		t.Run(fixture, func(t *testing.T) {
 			e, calls := caEnv(t, map[string]string{"getProfile": getProfileAnswer(t, fixture)})

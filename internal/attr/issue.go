@@ -22,18 +22,26 @@ type Extension struct {
 // oidPattern matches a dotted numeric OID of at least two arcs.
 var oidPattern = regexp.MustCompile(`^[0-2](\.(0|[1-9][0-9]*))+$`)
 
+// Email is how the end entity profile uses the end entity's email address.
+type Email struct {
+	Required bool
+	Domains  string // a sentence naming the domains it takes, if any
+}
+
 // IssueAttributes returns the issue attribute definitions; the email address
 // only when the end entity profile uses one.
-func IssueAttributes(email bool) []mdl.BaseAttributeDto {
+func IssueAttributes(email *Email) []mdl.BaseAttributeDto {
 	extensionData := newData(uuidExtensionData, NameExtensionData,
 		"Values of custom certificate extensions the certificate profile takes from the end entity, "+
 			"one OID=value per line, for example 1.2.3.4=value.",
 		mdl.ATTRIBUTECONTENTTYPE_TEXT)
 	extensionData.Properties = dataProps("Extension data", false, nil)
 	var defs []mdl.BaseAttributeDto
-	if email {
-		defs = append(defs, stringAttr(uuidEmail, NameEmail, "Email",
-			"Email address of the EJBCA end entity, used for notifications and when the end entity profile asks for one.", ""))
+	if email != nil {
+		d := newData(uuidEmail, NameEmail, strings.TrimSpace("Email address of the EJBCA end entity, used for "+
+			"notifications and when the end entity profile asks for one. "+email.Domains), mdl.ATTRIBUTECONTENTTYPE_STRING)
+		d.Properties = dataProps("Email", email.Required, nil)
+		defs = append(defs, wrapData(d))
 	}
 	return append(defs, wrapData(extensionData))
 }

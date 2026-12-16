@@ -141,6 +141,6 @@ func TestRegisterAttributes(t *testing.T) {
 
 	got, err := newProvider(t).RegisterAttributes(context.Background(), attributeListRequest(e, t))
 	require.NoError(t, err)
-	assert.Equal(t, attr.IssueAttributes(true), got, "email and extension data, set on the end entity at registration")
+	assert.Equal(t, attr.IssueAttributes(&attr.Email{Required: true, Domains: "Usually ends with @example.com."}), got, "email and extension data, set on the end entity at registration")
 	assert.Equal(t, []call{{Op: "getProfile", Args: []string{"5", "eep"}}}, *calls)
 }
