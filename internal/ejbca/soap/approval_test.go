@@ -41,6 +41,18 @@ func TestRemainingApprovals(t *testing.T) {
 		})
 	}
 
+	for name, body := range map[string][]byte{
+		"no count":      []byte(strings.Replace(string(remainingResponse("0")), "<return>0</return>", "", 1)),
+		"empty count":   remainingResponse(""),
+		"invalid count": remainingResponse("none"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, _ := server(t, http.StatusOK, body)
+			_, err := c.RemainingApprovals(context.Background(), 1)
+			require.ErrorIs(t, err, soap.ErrUnknown)
+		})
+	}
+
 	t.Run("expired", func(t *testing.T) {
 		c, _ := server(t, http.StatusInternalServerError, fixture(t, "fault-ApprovalRequestExpiredException.xml"))
 		_, err := c.RemainingApprovals(context.Background(), 1)
@@ -77,6 +89,19 @@ func TestRevocationStatus(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, soap.NotRevoked, st.Reason)
 	})
+
+	for name, reason := range map[string]string{
+		"no reason":      "",
+		"empty reason":   "<reason></reason>",
+		"invalid reason": "<reason>none</reason>",
+	} {
+		t.Run(name, func(t *testing.T) {
+			body := strings.Replace(string(fixture(t, "checkRevokationStatus-response.xml")), "<reason>1</reason>", reason, 1)
+			c, _ := server(t, http.StatusOK, []byte(body))
+			_, err := c.RevocationStatus(context.Background(), "CN=x", "01")
+			require.ErrorIs(t, err, soap.ErrUnknown)
+		})
+	}
 
 	t.Run("unknown certificate", func(t *testing.T) {
 		c, _ := server(t, http.StatusOK, fixture(t, "checkRevokationStatus-empty-response.xml"))

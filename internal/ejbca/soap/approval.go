@@ -1,6 +1,11 @@
 package soap
 
-import "context"
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"strings"
+)
 
 // NotRevoked is the reason of a certificate EJBCA has not revoked.
 const NotRevoked = -1
@@ -10,7 +15,7 @@ type remainingApprovalsRequest struct {
 }
 
 type remainingApprovalsResponse struct {
-	Remaining int `xml:"return"`
+	Remaining string `xml:"return"`
 }
 
 // RemainingApprovals returns the number of approvals the request still
@@ -20,7 +25,7 @@ func (c *Client) RemainingApprovals(ctx context.Context, requestID int) (int, er
 	if err := c.Call(ctx, "getRemainingNumberOfApprovals", &remainingApprovalsRequest{RequestID: requestID}, &resp); err != nil {
 		return 0, err
 	}
-	return resp.Remaining, nil
+	return number("getRemainingNumberOfApprovals", resp.Remaining)
 }
 
 type revocationStatusRequest struct {
@@ -30,11 +35,13 @@ type revocationStatusRequest struct {
 
 // RevokeStatus is the revocation state of a certificate.
 type RevokeStatus struct {
-	Reason int `xml:"reason"`
+	Reason int
 }
 
 type revocationStatusResponse struct {
-	Status *RevokeStatus `xml:"return"`
+	Status *struct {
+		Reason string `xml:"reason"`
+	} `xml:"return"`
 }
 
 // RevocationStatus returns the revocation state of the certificate of
@@ -44,5 +51,22 @@ func (c *Client) RevocationStatus(ctx context.Context, issuerDN, serialHex strin
 	if err := c.Call(ctx, "checkRevokationStatus", &revocationStatusRequest{IssuerDN: issuerDN, SerialHex: serialHex}, &resp); err != nil {
 		return nil, err
 	}
-	return resp.Status, nil
+	if resp.Status == nil {
+		return nil, nil
+	}
+	reason, err := number("checkRevokationStatus", resp.Status.Reason)
+	if err != nil {
+		return nil, err
+	}
+	return &RevokeStatus{Reason: reason}, nil
+}
+
+// number parses the number op answered. It is decoded as text because
+// encoding/xml reads a missing or empty number as 0, a valid answer here.
+func number(op, text string) (int, error) {
+	n, err := strconv.Atoi(strings.TrimSpace(text))
+	if err != nil {
+		return 0, fmt.Errorf("%w: %s answer holds no number", ErrUnknown, op)
+	}
+	return n, nil
 }
