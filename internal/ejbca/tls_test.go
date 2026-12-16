@@ -225,3 +225,49 @@ func TestClientTLS_GlobalConfigNotMutated(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, tr.ForAuthority(nil).Certificates)
 }
+
+// TestClientTLS_PKCS12Iterations: the keystore declares its own iteration
+// counts, for the MAC, the certificates and the key. They are checked before
+// the first derivation.
+func TestClientTLS_PKCS12Iterations(t *testing.T) {
+	c := newCert(t, "client")
+	p12, err := pkcs12.Modern.WithIterations(70_000).Encode(c.key, c.crt, nil, keystorePassword)
+	require.NoError(t, err)
+	declared := []byte{0x02, 0x03, 0x01, 0x11, 0x70}
+	parts := bytes.Split(p12, declared)
+	require.Len(t, parts, 4)
+
+	// patched returns the keystore with the i-th count, or every count for
+	// i < 0, replaced.
+	patched := func(i int, count ...byte) []byte {
+		out := bytes.Clone(parts[0])
+		for j, part := range parts[1:] {
+			if i < 0 || i == j {
+				out = append(append(out, 0x02, 0x03), count...)
+			} else {
+				out = append(out, declared...)
+			}
+			out = append(out, part...)
+		}
+		return out
+	}
+	load := func(content []byte) error {
+		_, err := ejbca.ClientTLS(authority(t, mdl.KEYSTORETYPE_PKCS12, content, keystorePassword), newTrust(t))
+		return err
+	}
+
+	require.NoError(t, load(p12))
+	for i := range 3 {
+		require.ErrorContains(t, load(patched(i, 0x7f, 0xff, 0xff)), "iteration counts", "count %d above the maximum", i)
+		require.ErrorContains(t, load(patched(i, 0x80, 0x00, 0x00)), "iteration counts", "negative count %d", i)
+	}
+	require.ErrorContains(t, load(patched(-1, 0x2f, 0xff, 0xff)), "iteration counts", "sum of the counts above the maximum")
+
+	// The BER fixture ends with its MAC iteration count, 2048, and the
+	// end-of-contents octets.
+	ber, ok := bytes.CutSuffix(berKeystore(t), []byte{0x02, 0x02, 0x08, 0x00, 0x00, 0x00})
+	require.True(t, ok)
+	ber = append(ber, 0x02, 0x02, 0x80, 0x00, 0x00, 0x00)
+	_, err = ejbca.ClientTLS(authority(t, mdl.KEYSTORETYPE_PKCS12, ber, berKeystorePassword), newTrust(t))
+	require.ErrorContains(t, err, "iteration counts", "BER keystore")
+}

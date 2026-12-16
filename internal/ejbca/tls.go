@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
+	"fmt"
 
 	mdl "github.com/OmniTrustILM/go-sdk/connector/model/authority/v3"
 	"github.com/pavlo-v-chernykh/keystore-go/v4"
@@ -30,6 +31,8 @@ var (
 	errKeystoreUnreadable = NewKeystoreError(attr.NameClientKeystore + " cannot be read: the keystore password is wrong or the keystore is damaged")
 	errWrongPassword      = NewKeystoreError(attr.NameClientKeystore + " cannot be opened: the keystore password is wrong")
 	errNotOneKeyEntry     = NewKeystoreError(attr.NameClientKeystore + " must contain exactly one private key entry")
+	errIterations         = NewKeystoreError(fmt.Sprintf("%s cannot be used: its key derivation iteration counts must be positive and at most %d in total",
+		attr.NameClientKeystore, maxIterations))
 )
 
 // ClientTLS returns the TLS configuration for talking to the authority: the
@@ -58,6 +61,9 @@ func loadClientCertificate(ks attr.Keystore) (tls.Certificate, error) {
 
 // loadPKCS12 reads a DER PKCS#12 keystore, or a BER one re-encoded as DER.
 func loadPKCS12(ks attr.Keystore) (tls.Certificate, error) {
+	if err := checkIterations(ks.Content); err != nil {
+		return tls.Certificate{}, err
+	}
 	key, leaf, chain, err := pkcs12.DecodeChain(ks.Content, ks.Password)
 	if err != nil && !errors.Is(err, pkcs12.ErrIncorrectPassword) {
 		der, berErr := pkcs12ToDER(ks.Content, ks.Password)
