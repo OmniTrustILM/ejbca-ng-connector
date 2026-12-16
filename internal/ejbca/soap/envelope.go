@@ -160,7 +160,11 @@ func faultError(ctx context.Context, op string, f *fault, secrets []string) erro
 		"op", op, "faultcode", f.Code, "fault", name, "errorCode", d.ErrorCode.Internal,
 		"faultstring", bodylog.Scrub([]byte(f.String), secrets...))
 	if name == "WaitingForApprovalException" {
-		return &ErrWaitingForApproval{RequestID: d.RequestID}
+		id, err := number(op, d.RequestID)
+		if err != nil {
+			return err
+		}
+		return &ErrWaitingForApproval{RequestID: id}
 	}
 	kind := faultKind(name, d.ErrorCode.Internal)
 	if name == "" {
@@ -170,7 +174,7 @@ func faultError(ctx context.Context, op string, f *fault, secrets []string) erro
 }
 
 type detail struct {
-	RequestID int `xml:"requestId"`
+	RequestID string `xml:"requestId"`
 	ErrorCode struct {
 		Internal string `xml:"internalErrorCode"`
 	} `xml:"errorCode"`

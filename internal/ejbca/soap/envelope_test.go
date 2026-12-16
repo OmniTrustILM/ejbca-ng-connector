@@ -206,6 +206,24 @@ func TestCall_RequestNotEncodable(t *testing.T) {
 	assert.True(t, strings.Contains(err.Error(), "encode"), err.Error())
 }
 
+func TestCall_WaitingForApprovalNeedsRequestID(t *testing.T) {
+	valid := string(fixture(t, "fault-WaitingForApprovalException.xml"))
+	start, end := strings.Index(valid, "<requestId"), strings.Index(valid, "</requestId>")+len("</requestId>")
+	for name, id := range map[string]string{
+		"missing": "",
+		"empty":   "<requestId></requestId>",
+		"invalid": "<requestId>none</requestId>",
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, _ := server(t, http.StatusInternalServerError, []byte(valid[:start]+id+valid[end:]))
+			err := c.Call(context.Background(), "editUser", nil, nil)
+			require.ErrorIs(t, err, soap.ErrUnknown)
+			var wait *soap.ErrWaitingForApproval
+			assert.NotErrorAs(t, err, &wait)
+		})
+	}
+}
+
 // TestCall_RequiresOperationResponse: without EJBCA's own response element a
 // call such as revokeCert, which returns nothing, did not succeed.
 func TestCall_RequiresOperationResponse(t *testing.T) {
