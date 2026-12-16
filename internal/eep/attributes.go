@@ -34,7 +34,7 @@ func RequestAttributes(p Profile) []mdl.BaseAttributeDto {
 		rdn := mdl.NewRdnMappedField(f.OID, mdl.FIELDTYPE_RDN)
 		rdn.SetOrder(order)
 		order++
-		out = append(out, attribute(f, false, mdl.FieldMappingFieldsInner{RdnMappedField: rdn}))
+		out = append(out, attribute(f, false, p.mustEnter(f), mdl.FieldMappingFieldsInner{RdnMappedField: rdn}))
 	}
 	for _, f := range p.SAN {
 		san := mdl.NewSanMappedField(f.SANType, mdl.FIELDTYPE_SAN)
@@ -42,17 +42,26 @@ func RequestAttributes(p Profile) []mdl.BaseAttributeDto {
 			san.SetOtherNameOid(upnOID)
 			san.SetOtherNameValueEncoding(mdl.EXTENSIONVALUEENCODING_UTF8_STRING)
 		}
-		out = append(out, attribute(f, true, mdl.FieldMappingFieldsInner{SanMappedField: san}))
+		out = append(out, attribute(f, true, p.mustEnter(f), mdl.FieldMappingFieldsInner{SanMappedField: san}))
 	}
 	return out
+}
+
+// mustEnter reports whether a request must carry a value for the required
+// field f. EJBCA fills a copy field from the CN, which Validate requires, and
+// with a merging profile the first E and rfc822Name field from the end
+// entity's email address, which the issue attributes offer; without one EJBCA
+// refuses the request.
+func (p Profile) mustEnter(f Field) bool {
+	fromEmail := p.MergeDN && p.Email != nil && f.EntityEmail && f.Instance == 1
+	return f.Required && !f.Copy && !fromEmail
 }
 
 // attribute builds the attribute of f. A field with a choice of several
 // values is a list of them; one with a single fixed value is read-only. E and
 // UPN fields hold only a domain in EJBCA: they stay editable and name the
-// domain in their description instead. A field EJBCA copies from the CN is
-// never required here: Validate refuses a request that has no CN to copy.
-func attribute(f Field, san bool, mapping mdl.FieldMappingFieldsInner) mdl.BaseAttributeDto {
+// domain in their description instead.
+func attribute(f Field, san, required bool, mapping mdl.FieldMappingFieldsInner) mdl.BaseAttributeDto {
 	n := name(san, f.Code, f.Instance)
 	label := labels[f.Code]
 	if f.Instance > 1 {
@@ -61,7 +70,7 @@ func attribute(f Field, san bool, mapping mdl.FieldMappingFieldsInner) mdl.BaseA
 	domain := f.Code == codeDNE || f.Code == codeUPN
 	choice := len(f.Allowed) > 1 && !domain
 	readOnly := !f.Modifiable && !choice && !domain
-	props := mdl.NewDataAttributeProperties(label, true, f.Required && !f.Copy, readOnly, choice, false, false)
+	props := mdl.NewDataAttributeProperties(label, true, required, readOnly, choice, false, false)
 	d := mdl.NewDataAttributeV3(uuid.NewSHA1(attributeNamespace, []byte(n)).String(), n, 3, mdl.ATTRIBUTETYPE_DATA,
 		mdl.ATTRIBUTECONTENTTYPE_STRING, *props, mdl.ATTRIBUTEVERSION_V3)
 	values := f.Allowed

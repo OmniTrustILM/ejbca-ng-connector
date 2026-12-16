@@ -168,6 +168,11 @@ The issue form also offers an email address, when the end entity profile uses on
 data: one `OID=value` per line for custom certificate extensions. EJBCA refuses extension data
 unless the certificate profile has a matching custom certificate extension.
 
+When the end entity profile merges its values into web service requests, EJBCA also fills the
+profile's first subject and first alternative name email field from that email address. These fields
+are then optional in the request attributes, even if the profile requires them. EJBCA refuses the
+request when a required one gets neither a value nor the email address.
+
 ### Renewal, revocation and registration
 
 Renewal uses the end entity named in the certificate's `ejbcaUsername` metadata, or finds it from

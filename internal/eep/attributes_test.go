@@ -185,3 +185,26 @@ func TestRequestAttributes_CopyFieldOptional(t *testing.T) {
 	assert.Empty(t, a.Content)
 	assert.True(t, attrs["data_san_dNSName_2"].Properties.Required)
 }
+
+func TestRequestAttributes_EntityEmailFieldOptional(t *testing.T) {
+	email := func(instance int) eep.Field {
+		return eep.Field{Code: "E", Instance: instance, Required: true, Modifiable: true, EntityEmail: true}
+	}
+	p := eep.Profile{
+		DN: []eep.Field{email(1), email(2)},
+		SAN: []eep.Field{{Code: "rfc822Name", SANType: mdl.GENERALNAMETYPE_EMAIL, Instance: 1,
+			Required: true, Modifiable: true, EntityEmail: true}},
+		MergeDN: true, Email: &eep.Field{Modifiable: true},
+	}
+	required := func(p eep.Profile) []bool {
+		a := dataAttrs(t, eep.RequestAttributes(p))
+		return []bool{a["data_dn_E"].Properties.Required, a["data_dn_E_2"].Properties.Required,
+			a["data_san_rfc822Name"].Properties.Required}
+	}
+	assert.Equal(t, []bool{false, true, false}, required(p), "EJBCA fills one field of each from the email")
+
+	noMerge, noEmail := p, p
+	noMerge.MergeDN, noEmail.Email = false, nil
+	assert.Equal(t, []bool{true, true, true}, required(noMerge), "nothing fills them without merge")
+	assert.Equal(t, []bool{true, true, true}, required(noEmail), "the end entity has no email")
+}
