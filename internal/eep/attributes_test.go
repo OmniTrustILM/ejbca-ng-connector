@@ -172,3 +172,16 @@ func TestRequestAttributes_EmailInDN(t *testing.T) {
 func TestRequestAttributes_Empty(t *testing.T) {
 	assert.Empty(t, eep.RequestAttributes(eep.Profile{}))
 }
+
+func TestRequestAttributes_CopyFieldOptional(t *testing.T) {
+	copied := eep.Field{Code: "dNSName", Instance: 1, SANType: "dNSName", Required: true, Copy: true}
+	typed := eep.Field{Code: "dNSName", Instance: 2, SANType: "dNSName", Required: true, Modifiable: true}
+
+	attrs := dataAttrs(t, eep.RequestAttributes(eep.Profile{SAN: []eep.Field{copied, typed}}))
+
+	a := attrs["data_san_dNSName"]
+	assert.False(t, a.Properties.Required, "EJBCA fills the field from the CN")
+	assert.True(t, a.Properties.ReadOnly)
+	assert.Empty(t, a.Content)
+	assert.True(t, attrs["data_san_dNSName_2"].Properties.Required)
+}

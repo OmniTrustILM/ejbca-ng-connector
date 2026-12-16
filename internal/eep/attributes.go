@@ -50,7 +50,8 @@ func RequestAttributes(p Profile) []mdl.BaseAttributeDto {
 // attribute builds the attribute of f. A field with a choice of several
 // values is a list of them; one with a single fixed value is read-only. E and
 // UPN fields hold only a domain in EJBCA: they stay editable and name the
-// domain in their description instead.
+// domain in their description instead. A field EJBCA copies from the CN is
+// never required here: Validate refuses a request that has no CN to copy.
 func attribute(f Field, san bool, mapping mdl.FieldMappingFieldsInner) mdl.BaseAttributeDto {
 	n := name(san, f.Code, f.Instance)
 	label := labels[f.Code]
@@ -60,7 +61,7 @@ func attribute(f Field, san bool, mapping mdl.FieldMappingFieldsInner) mdl.BaseA
 	domain := f.Code == codeDNE || f.Code == codeUPN
 	choice := len(f.Allowed) > 1 && !domain
 	readOnly := !f.Modifiable && !choice && !domain
-	props := mdl.NewDataAttributeProperties(label, true, f.Required, readOnly, choice, false, false)
+	props := mdl.NewDataAttributeProperties(label, true, f.Required && !f.Copy, readOnly, choice, false, false)
 	d := mdl.NewDataAttributeV3(uuid.NewSHA1(attributeNamespace, []byte(n)).String(), n, 3, mdl.ATTRIBUTETYPE_DATA,
 		mdl.ATTRIBUTECONTENTTYPE_STRING, *props, mdl.ATTRIBUTEVERSION_V3)
 	values := f.Allowed
