@@ -165,27 +165,32 @@ func TestFinalize_ServiceDisabled(t *testing.T) {
 	}
 }
 
-// TestFinalize_LoginRefused tells the refusal of the end entity's password or
-// status from the other 403 answers.
-func TestFinalize_LoginRefused(t *testing.T) {
+// TestFinalize_Refusal tells EJBCA's refusals of the end entity from each other
+// and from other answers with the same text or status.
+func TestFinalize_Refusal(t *testing.T) {
+	message := func(text string) string { return `{"error_code":403,"error_message":"` + text + `"}` }
 	for name, tc := range map[string]struct {
 		status  int
-		text    string
-		refused bool
+		body    string
+		refusal rest.Refusal
 	}{
-		"password":        {http.StatusForbidden, "Wrong username or password", true},
-		"password, older": {http.StatusForbidden, "Got request for user with invalid password: alice.", true},
-		"status":          {http.StatusForbidden, "Got request with status INITIALIZED (20). Status NEW, FAILED or INPROCESS required: alice.", true},
-		"not authorized":  {http.StatusForbidden, "Not authorized to resource /ca/1/.", false},
-		"other status":    {http.StatusBadRequest, "Got request for user with invalid password: alice.", false},
+		"password":          {http.StatusForbidden, message("Wrong username or password"), rest.RefusalPassword},
+		"password, older":   {http.StatusForbidden, message("Got request for user with invalid password: alice."), rest.RefusalPassword},
+		"status":            {http.StatusForbidden, message("Got request with status INITIALIZED (20). Status NEW, FAILED or INPROCESS required: alice."), rest.RefusalStatus},
+		"finalized":         {http.StatusBadRequest, message("Enrollment with Id '1234' has already been finalized"), rest.RefusalFinalized},
+		"not authorized":    {http.StatusForbidden, message("Not authorized to resource /ca/1/."), rest.RefusalOther},
+		"text not at start": {http.StatusForbidden, message("Login: Wrong username or password"), rest.RefusalOther},
+		"other status":      {http.StatusBadRequest, message("Wrong username or password"), rest.RefusalOther},
+		"proxy page":        {http.StatusForbidden, "<html><body>Wrong username or password</body></html>", rest.RefusalOther},
+		"proxy JSON":        {http.StatusForbidden, `{"message":"Wrong username or password"}`, rest.RefusalOther},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var got []byte
-			c := finalizeServer(t, tc.status, `{"error_code":403,"error_message":"`+tc.text+`"}`, &got)
+			c := finalizeServer(t, tc.status, tc.body, &got)
 			_, _, err := c.Finalize(context.Background(), 1234, "pw")
 			var se *rest.StatusError
 			require.ErrorAs(t, err, &se)
-			assert.Equal(t, tc.refused, se.LoginRefused)
+			assert.Equal(t, tc.refusal, se.Refusal)
 			assert.NotContains(t, err.Error(), "alice")
 		})
 	}

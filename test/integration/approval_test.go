@@ -15,9 +15,9 @@ import (
 )
 
 const (
-	reasonRejected  = "An EJBCA administrator rejected the approval request"
-	reasonNotIssued = "EJBCA approved the request but could not issue the certificate"
-	reasonChanged   = "Another request changed the EJBCA end entity before this one was finished: submit the request again"
+	reasonRejected    = "An EJBCA administrator rejected the approval request"
+	reasonAlreadyUsed = "The EJBCA end entity was already used to issue a certificate, by this request or by a later one"
+	reasonChanged     = "Another request changed the EJBCA end entity before this one was finished: submit the request again"
 )
 
 // approvalFlow returns a flow through an RA profile on the approval
@@ -78,7 +78,7 @@ func TestApproval_IssueApproved(t *testing.T) {
 		t.Errorf("completed meta names end entity %q", got)
 	}
 	// The request is finalized: a repeated status cannot issue again.
-	requireStatus(t, f.status("issue", meta), mdl.CERTIFICATEOPERATIONSTATUSV3_FAILED, reasonNotIssued)
+	requireStatus(t, f.status("issue", meta), mdl.CERTIFICATEOPERATIONSTATUSV3_FAILED, reasonAlreadyUsed)
 }
 
 func TestApproval_IssueRejected(t *testing.T) {
@@ -104,25 +104,35 @@ func TestApproval_SecondRequestWhileWaiting(t *testing.T) {
 
 // TestApproval_LaterWriteRefusesFinalize: a second approved request replaces
 // the end entity of the first before the first is finished. The first must not
-// get the certificate of the second.
+// get the certificate of the second, whichever is polled first.
 func TestApproval_LaterWriteRefusesFinalize(t *testing.T) {
 	e := st.ejbca
 	f := newCNFlow(t, e.CPApproval)
-	cn := unique("it-later")
-	request := func(org string) []mdl.MetadataAttribute {
+	approved := func(cn, org string) []mdl.MetadataAttribute {
 		req := pkcs10(t, csr{subject: pkix.Name{CommonName: cn, Organization: []string{org}, Country: []string{"CZ"}}})
 		meta := f.issue(f.signRequest(req, mdl.CERTIFICATEREQUESTFORMAT_PKCS10), http.StatusAccepted).Meta
 		e.approve(t, approvalID(t, meta))
 		return meta
 	}
-	first, second := request("First"), request("Second")
-
-	requireStatus(t, f.status("issue", first), mdl.CERTIFICATEOPERATIONSTATUSV3_FAILED, reasonChanged)
-	done := f.status("issue", second)
-	requireStatus(t, done, mdl.CERTIFICATEOPERATIONSTATUSV3_COMPLETED, "")
-	if got := certificate(t, done.CertificateData).Subject.Organization; !slices.Equal(got, []string{"Second"}) {
-		t.Errorf("second certificate organization %v", got)
+	requireSecond := func(t *testing.T, meta []mdl.MetadataAttribute) {
+		done := f.status("issue", meta)
+		requireStatus(t, done, mdl.CERTIFICATEOPERATIONSTATUSV3_COMPLETED, "")
+		if got := certificate(t, done.CertificateData).Subject.Organization; !slices.Equal(got, []string{"Second"}) {
+			t.Errorf("second certificate organization %v", got)
+		}
 	}
+	t.Run("first polled first", func(t *testing.T) {
+		cn := unique("it-later")
+		first, second := approved(cn, "First"), approved(cn, "Second")
+		requireStatus(t, f.status("issue", first), mdl.CERTIFICATEOPERATIONSTATUSV3_FAILED, reasonChanged)
+		requireSecond(t, second)
+	})
+	t.Run("second finished first", func(t *testing.T) {
+		cn := unique("it-later")
+		first, second := approved(cn, "First"), approved(cn, "Second")
+		requireSecond(t, second)
+		requireStatus(t, f.status("issue", first), mdl.CERTIFICATEOPERATIONSTATUSV3_FAILED, reasonAlreadyUsed)
+	})
 }
 
 func TestApproval_CRMFRefused(t *testing.T) {

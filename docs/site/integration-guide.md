@@ -100,11 +100,20 @@ certificates.
 
 The end entity password is derived from the username and a random value of each request with
 `EJBCA_ENROLLMENT_PASSWORD_KEY`; the connector never stores it. When two requests change the same end
-entity at the same time, the overtaken one gets no certificate and has to be retried. This does not
-hold for authenticated CVC requests, for which EJBCA replaces the password itself: do not send them
-for one end entity at the same time as other requests. If the derived username belongs to an end
-entity under another end entity profile or CA, issuing is refused until the username method, prefix or
-postfix is changed.
+entity at the same time, the overtaken one gets no certificate and has to be retried.
+
+This does not hold for authenticated CVC requests, for which EJBCA replaces the password itself: such
+a request can return a certificate with the holder reference or profiles of the other request. Do not
+send them for one end entity at the same time as other requests. Requests that wait for an approval
+are not affected.
+
+Two identities with the same derived username share one end entity. A later request overwrites the
+stored subject, and an issue after a registration, or a renewal, without structured content then uses
+the later subject. Choose a username method that keeps identities apart: random or the hash of the
+subject DN, not a common name that several identities share.
+
+If the derived username belongs to an end entity under another end entity profile or CA, issuing is
+refused until the username method, prefix or postfix is changed.
 
 ## Issuing certificates
 
@@ -254,9 +263,17 @@ status field, so the revocation status is only in the metadata of the certificat
   the end entity, or the client certificate lacks the access rule `/ca_functionality/create_certificate/`.
   Sign the outer signature with the key of the current certificate, or send a first request without an
   outer signature, and use a new key pair; check that the connector's role holds the access rule.
-- **Another request changed the EJBCA end entity.** Two requests used the same end entity at the same
-  time, or a later request was approved before this one was finished. No certificate was issued for
-  this request; submit it again.
+- **Another request, or an administrator, changed the EJBCA end entity.** Two requests used the same
+  end entity at the same time, or a later request was approved before this one was finished. No
+  certificate was issued for this request; submit it again. A request that waited for an approval
+  fails the same way when `EJBCA_ENROLLMENT_PASSWORD_KEY` was changed in the meantime.
+- **EJBCA returned an unexpected answer (502) to simultaneous requests for one end entity.** EJBCA
+  could not save both changes. Retry the request.
+- **The EJBCA end entity was already used to issue a certificate.** The certificate was issued by this
+  request and its answer was lost, or by a later request for the same end entity. Look the end entity
+  up in EJBCA before submitting the request again.
+- **The status of the EJBCA end entity no longer allows enrollment.** The status was changed after the
+  approval, for example by an administrator. Check the end entity in EJBCA.
 - **The CA requires a unique subject DN, or unique public keys, and another end entity already holds
   one.** The CA setting "Enforce unique DN" or "Enforce unique public keys" refuses the request.
   Use a new key pair or a different subject, or change the CA setting.

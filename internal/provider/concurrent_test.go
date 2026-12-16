@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"sync"
 	"testing"
+	"time"
 
 	mdl "github.com/OmniTrustILM/go-sdk/connector/model/authority/v3"
 	"github.com/stretchr/testify/assert"
@@ -16,8 +17,11 @@ import (
 	"github.com/OmniTrustILM/ejbca-ng-connector/internal/ejbca/soap"
 )
 
-const overtakenText = "Another request changed the EJBCA end entity while this one was enrolling, so no certificate " +
-	"was issued: retry the request"
+const overtakenText = "Another request or an administrator changed the EJBCA end entity while this request was " +
+	"enrolling, so no certificate was issued: retry the request"
+
+// awaitTimeout bounds each step of the interleaving.
+const awaitTimeout = 10 * time.Second
 
 // statusGenerated is the status EJBCA sets after it issued a certificate.
 const statusGenerated = 40
@@ -72,6 +76,15 @@ type issueResult struct {
 	err  error
 }
 
+// await waits for ch to close; it fails the test when that takes too long.
+func await(t *testing.T, ch <-chan struct{}, what string) {
+	select {
+	case <-ch:
+	case <-time.After(awaitTimeout):
+		t.Errorf("timed out waiting until %s", what)
+	}
+}
+
 // TestIssue_OvertakenByConcurrentRequest interleaves two requests for one end
 // entity: the second writes the end entity after the first did and before the
 // first enrolls. Both send the same PKCS#10 request and differ in content only.
@@ -90,13 +103,13 @@ func TestIssue_OvertakenByConcurrentRequest(t *testing.T) {
 					switch {
 					case enroll == 1 && secondEnrollsFirst:
 						close(firstAtEnroll)
-						<-secondDone
+						await(t, secondDone, "the second request is done")
 					case enroll == 1:
 						close(firstAtEnroll)
-						<-secondAtEnroll
+						await(t, secondAtEnroll, "the second request enrolls")
 					case !secondEnrollsFirst:
 						close(secondAtEnroll)
-						<-firstDone
+						await(t, firstDone, "the first request is done")
 					}
 				},
 			}
@@ -119,11 +132,19 @@ func TestIssue_OvertakenByConcurrentRequest(t *testing.T) {
 				resp, _, err := p.Issue(context.Background(), firstRequest)
 				first <- issueResult{resp, err}
 			}()
-			<-firstAtEnroll
+			select {
+			case <-firstAtEnroll:
+			case got := <-first:
+				t.Fatalf("the first request ended before it enrolled: %v", got.err)
+			case <-time.After(awaitTimeout):
+				t.Fatal("timed out waiting until the first request enrolls")
+			}
 			resp, accepted, err := p.Issue(context.Background(), secondRequest)
 			close(secondDone)
 			requireIssued(t, resp, accepted, err, secondCert, "ee-alice")
 
+			await(t, firstDone, "the first request is done")
+			require.Len(t, first, 1)
 			got := <-first
 			assert.Nil(t, got.resp, "the first request must not get a certificate for the second one's subject")
 			se := requireProblem(t, got.err, http.StatusConflict, "POLICY_VIOLATION")

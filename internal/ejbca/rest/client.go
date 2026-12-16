@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"slices"
+	"strings"
 
 	"github.com/OmniTrustILM/go-sdk/connector/shared"
 
@@ -26,14 +26,49 @@ var ErrResponseTooLarge = errors.New("EJBCA REST response is larger than the con
 // its System Configuration.
 var serviceDisabled = []byte("This service has been disabled")
 
-// loginRefused are the starts of EJBCA's 403 answers for a wrong end entity
-// password, whose text depends on the EJBCA version, and for an end entity
-// status that allows no enrollment. EJBCA answers no error code that tells them
-// from a missing access rule.
-var loginRefused = [][]byte{
-	[]byte("Got request for user with invalid password"),
-	[]byte("Wrong username or password"),
-	[]byte("Got request with status "),
+// Refusal is why EJBCA refused to enroll an end entity.
+type Refusal int
+
+// The refusals told apart. RefusalOther is every other answer, such as a
+// missing access rule or an answer that is not EJBCA's.
+const (
+	RefusalOther Refusal = iota
+	// RefusalPassword is a wrong end entity password.
+	RefusalPassword
+	// RefusalStatus is an end entity status that allows no enrollment.
+	RefusalStatus
+	// RefusalFinalized is an end entity that a certificate was already issued for.
+	RefusalFinalized
+)
+
+// refusals are the starts of EJBCA's error messages for each refusal; EJBCA
+// answers no error code that tells them apart. The text for a wrong password
+// depends on the EJBCA version.
+var refusals = []struct {
+	status  int
+	prefix  string
+	refusal Refusal
+}{
+	{http.StatusForbidden, "Got request for user with invalid password", RefusalPassword},
+	{http.StatusForbidden, "Wrong username or password", RefusalPassword},
+	{http.StatusForbidden, "Got request with status ", RefusalStatus},
+	{http.StatusBadRequest, "Enrollment with Id ", RefusalFinalized},
+}
+
+// refusalOf reads the refusal from the error message of an EJBCA error answer.
+func refusalOf(status int, raw []byte) Refusal {
+	var body struct {
+		Message string `json:"error_message"`
+	}
+	if json.Unmarshal(raw, &body) != nil {
+		return RefusalOther
+	}
+	for _, r := range refusals {
+		if r.status == status && strings.HasPrefix(body.Message, r.prefix) {
+			return r.refusal
+		}
+	}
+	return RefusalOther
 }
 
 // ErrMalformedResponse reports a success response whose body cannot be decoded.
@@ -46,9 +81,8 @@ type StatusError struct {
 	// ServiceDisabled reports EJBCA's answer for a protocol that is disabled
 	// in its System Configuration.
 	ServiceDisabled bool
-	// LoginRefused reports that EJBCA refused the password or the status of
-	// the end entity.
-	LoginRefused bool
+	// Refusal tells why EJBCA refused to enroll the end entity.
+	Refusal Refusal
 }
 
 func (e *StatusError) Error() string {
@@ -117,10 +151,9 @@ func (c *Client) send(ctx context.Context, method, path string, in any) (int, []
 	bodylog.Log(ctx, log, "EJBCA REST response", raw, secrets, "method", method, "path", path, "status", res.StatusCode)
 
 	if res.StatusCode < 200 || res.StatusCode > 299 {
-		forbidden := res.StatusCode == http.StatusForbidden
 		return 0, nil, &StatusError{Status: res.StatusCode,
-			ServiceDisabled: forbidden && bytes.Contains(raw, serviceDisabled),
-			LoginRefused:    forbidden && slices.ContainsFunc(loginRefused, func(s []byte) bool { return bytes.Contains(raw, s) })}
+			ServiceDisabled: res.StatusCode == http.StatusForbidden && bytes.Contains(raw, serviceDisabled),
+			Refusal:         refusalOf(res.StatusCode, raw)}
 	}
 	return res.StatusCode, raw, nil
 }

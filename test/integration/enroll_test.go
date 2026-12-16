@@ -345,6 +345,9 @@ func TestIssue_ConcurrentSameEndEntity(t *testing.T) {
 		}
 	}
 	t.Logf("answers by HTTP status: %v", counts)
+	if counts[http.StatusOK] == 0 {
+		t.Error("no concurrent request got a certificate")
+	}
 }
 
 func TestIssue_UsernameCollision(t *testing.T) {

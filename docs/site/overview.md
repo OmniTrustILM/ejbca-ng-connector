@@ -64,7 +64,7 @@ The descriptor declares these features:
 - A pending approval cannot be cancelled from ILM: EJBCA has no withdrawal by the requester, so an
   EJBCA administrator rejects the request or it expires.
 - If the answer that reports an issued approved certificate is lost, a second status call reports
-  the request as failed, because EJBCA has already finalized it.
+  the request as failed: the end entity was already used to issue a certificate.
 - EJBCA Community Edition refuses the organization identifier DN field at issuance, although an end
   entity profile can contain it and the connector publishes it; the request is answered with 400.
   EJBCA Enterprise issues it.

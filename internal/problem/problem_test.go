@@ -56,7 +56,7 @@ func TestFromEJBCA(t *testing.T) {
 		"bad signature":         {soap.ErrBadRequestSignature, http.StatusBadRequest, "proof of possession"},
 		"subject dn not unique": {soap.ErrSubjectDNNotUnique, http.StatusConflict, "unique subject DN"},
 		"public key not unique": {soap.ErrPublicKeyNotUnique, http.StatusConflict, "new key pair"},
-		"login refused":         {soap.ErrLoginRefused, http.StatusConflict, "retry"},
+		"login refused":         {soap.ErrLoginRefused, http.StatusConflict, "or an administrator"},
 		"unknown fault":         {soap.ErrUnknown, http.StatusBadGateway, "unexpected"},
 		"keystore":              {&ejbca.KeystoreError{}, http.StatusBadRequest, ""},
 		"rest 404":              {&rest.StatusError{Status: 404}, http.StatusNotFound, "not found"},

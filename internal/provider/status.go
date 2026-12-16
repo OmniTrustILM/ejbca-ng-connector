@@ -28,6 +28,8 @@ const (
 	reasonUnknown       = "EJBCA no longer knows the approval request"
 	reasonEndEntityGone = "The end entity no longer exists"
 	reasonChanged       = "Another request changed the EJBCA end entity before this one was finished: submit the request again"
+	reasonAlreadyUsed   = "The EJBCA end entity was already used to issue a certificate, by this request or by a later one"
+	reasonStatus        = "The status of the EJBCA end entity no longer allows enrollment: check the end entity in EJBCA"
 	reasonNotIssued     = "EJBCA approved the request but could not issue the certificate"
 	reasonNotRegistered = "EJBCA approved the registration but did not create the end entity"
 	reasonNotRevoked    = "EJBCA approved the revocation but did not revoke the certificate"
@@ -99,12 +101,8 @@ func (p *Provider) IssueStatus(ctx context.Context, req *mdl.CertificateOperatio
 		switch {
 		case errors.As(err, &status) && status.ServiceDisabled:
 			return nil, problem.Invalid(detailFinalizeDisabled)
-		case errors.As(err, &status) && status.LoginRefused:
-			return failed(reasonChanged), nil
-		case errors.As(err, &status) && status.Status == http.StatusNotFound:
-			return failed(reasonEndEntityGone), nil
-		case errors.As(err, &status) && refusedFinalize(status.Status):
-			return failed(reasonNotIssued), nil
+		case errors.As(err, &status) && finalizeFailure(status) != "":
+			return failed(finalizeFailure(status)), nil
 		case err != nil:
 			return nil, problem.FromEJBCA(err)
 		case pending:
@@ -116,15 +114,28 @@ func (p *Provider) IssueStatus(ctx context.Context, req *mdl.CertificateOperatio
 	})
 }
 
-// refusedFinalize reports whether a finalize answered with status was refused
-// for good. Credential refusals, timeouts, throttling and server errors stay
-// errors that are retried.
-func refusedFinalize(status int) bool {
-	switch status {
-	case http.StatusUnauthorized, http.StatusForbidden, http.StatusRequestTimeout, http.StatusTooManyRequests:
-		return false
+// finalizeFailure returns the reason of a finalize that was refused for good.
+// It is empty for other credential refusals, timeouts, throttling and server
+// errors, which stay errors that are retried.
+func finalizeFailure(err *rest.StatusError) string {
+	switch err.Refusal {
+	case rest.RefusalPassword:
+		return reasonChanged
+	case rest.RefusalStatus:
+		return reasonStatus
+	case rest.RefusalFinalized:
+		return reasonAlreadyUsed
 	}
-	return status < http.StatusInternalServerError
+	switch err.Status {
+	case http.StatusNotFound:
+		return reasonEndEntityGone
+	case http.StatusUnauthorized, http.StatusForbidden, http.StatusRequestTimeout, http.StatusTooManyRequests:
+		return ""
+	}
+	if err.Status < http.StatusInternalServerError {
+		return reasonNotIssued
+	}
+	return ""
 }
 
 // RegisterStatus reports a registration that waits for an EJBCA approval.

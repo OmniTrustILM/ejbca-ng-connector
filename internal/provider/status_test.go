@@ -179,19 +179,32 @@ func TestIssueStatus_FinalizeRefused(t *testing.T) {
 		})
 	}
 
-	for name, text := range map[string]string{
-		"wrong password": "Wrong username or password",
-		"wrong status":   "Got request with status INITIALIZED (20). Status NEW, FAILED or INPROCESS required: ee-alice.",
+	for name, tc := range map[string]struct {
+		status       int
+		text, reason string
+	}{
+		"overwritten by a later request": {http.StatusForbidden, "Wrong username or password",
+			"Another request changed the EJBCA end entity before this one was finished: submit the request again"},
+		"disabled end entity": {http.StatusForbidden,
+			"Got request with status INITIALIZED (20). Status NEW, FAILED or INPROCESS required: ee-alice.",
+			"The status of the EJBCA end entity no longer allows enrollment: check the end entity in EJBCA"},
+		"later request already finished": {http.StatusBadRequest, "Enrollment with Id '4711' has already been finalized",
+			"The EJBCA end entity was already used to issue a certificate, by this request or by a later one"},
 	} {
-		t.Run(name+" means another request changed the end entity", func(t *testing.T) {
-			e, _ := statusEnv(t, http.StatusForbidden, map[string]string{opFinalize: `{"error_code":403,"error_message":"` + text + `"}`})
+		t.Run(name, func(t *testing.T) {
+			e, _ := statusEnv(t, tc.status, map[string]string{opFinalize: `{"error_code":403,"error_message":"` + tc.text + `"}`})
 			resp, err := enrollProvider(t).IssueStatus(context.Background(), statusRequest(e, t, enrollHandle(attr.OperationIssue)))
 			requireStatus(t, resp, err, mdl.CERTIFICATEOPERATIONSTATUSV3_FAILED)
-			assert.Equal(t, "Another request changed the EJBCA end entity before this one was finished: submit the request again",
-				resp.GetReason())
+			assert.Equal(t, tc.reason, resp.GetReason())
 			assert.Nil(t, resp.CertificateData)
 		})
 	}
+	t.Run("proxy page stays an error", func(t *testing.T) {
+		e, _ := statusEnv(t, http.StatusForbidden, map[string]string{opFinalize: "<html><body>Wrong username or password</body></html>"})
+		resp, err := enrollProvider(t).IssueStatus(context.Background(), statusRequest(e, t, enrollHandle(attr.OperationIssue)))
+		assert.Nil(t, resp)
+		_ = requireProblem(t, err, http.StatusBadRequest, "INVALID_REQUEST")
+	})
 
 	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden} {
 		t.Run(strconv.Itoa(status)+" stays an error", func(t *testing.T) {
