@@ -36,7 +36,7 @@ func isCertificate(der []byte) bool {
 	if _, err := x509.ParseCertificate(der); err == nil {
 		return true
 	}
-	return cvc.IsCVC(der)
+	return cvc.IsCertificate(der)
 }
 
 // StripSpace drops spaces, tabs and line breaks.

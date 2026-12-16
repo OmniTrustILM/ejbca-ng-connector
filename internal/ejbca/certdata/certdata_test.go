@@ -60,12 +60,16 @@ func TestDER(t *testing.T) {
 }
 
 func TestDER_Errors(t *testing.T) {
+	cvcRequest, err := os.ReadFile("../../cvc/testdata/request-00001.cvreq")
+	require.NoError(t, err)
 	for name, element := range map[string]string{
-		"not base64":        "!!!",
-		"inner not base64":  b64([]byte("!!!")),
-		"not a certificate": b64([]byte(b64([]byte("hello")))),
-		"single not a cert": b64([]byte("hello")),
-		"empty":             "",
+		"not base64":         "!!!",
+		"inner not base64":   b64([]byte("!!!")),
+		"not a certificate":  b64([]byte(b64([]byte("hello")))),
+		"single not a cert":  b64([]byte("hello")),
+		"empty":              "",
+		"cvc request":        b64([]byte(b64(cvcRequest))),
+		"cvc request single": b64(cvcRequest),
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := certdata.DER(element)
