@@ -8,6 +8,8 @@ github.com/Microsoft/go-winio v0.6.2 h1:F2VQgta7ecxGYO8k3ZZz3RS8fVIXVxONVUPlNERo
 github.com/Microsoft/go-winio v0.6.2/go.mod h1:yd8OoFMLzJbo9gZq8j5qaps8bJ9aShtEA8Ipt1oGCvU=
 github.com/OmniTrustILM/go-sdk v1.1.1-0.20261214145135-4399a93996fb h1:nRhJMeQX86SrNGTijEXqt3Buir1w8GMNfEXpHXW0PUE=
 github.com/OmniTrustILM/go-sdk v1.1.1-0.20261214145135-4399a93996fb/go.mod h1:bFG0leW+9g886hiG19nQ72Odrtcqk4ZNpp088RUPM9s=
+github.com/OmniTrustILM/go-sdk v1.1.1-0.20261217070803-212b6fa076d4 h1:oMHvGHU5NFy8izfPAlb/HfwLYwo6ISzKKjaR5Z2sbsk=
+github.com/OmniTrustILM/go-sdk v1.1.1-0.20261217070803-212b6fa076d4/go.mod h1:bFG0leW+9g886hiG19nQ72Odrtcqk4ZNpp088RUPM9s=
 github.com/beorn7/perks v1.0.1 h1:VlbKKnNfV8bJzeqoa4cOKqO6bYr3WgKZxO8Z16+hsOM=
 github.com/beorn7/perks v1.0.1/go.mod h1:G2ZrVWU2WbWT9wwq4/hrbKbnv/1ERSJQ0ibhJ6rlkpw=
 github.com/cenkalti/backoff/v4 v4.3.0 h1:MyRJ/UdXutAwSAT+s3wNd7MfTIcy71VQueUuFK343L8=
