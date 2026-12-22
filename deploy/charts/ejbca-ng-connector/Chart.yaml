@@ -27,4 +27,4 @@ maintainers:
 type: application
 sources:
   - https://github.com/OmniTrustILM/ejbca-ng-connector
-version: 2.0.0-develop
+version: 2.0.0
