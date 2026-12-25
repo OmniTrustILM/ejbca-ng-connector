@@ -11,7 +11,7 @@ metadata:
   labels:
     {{- include "ejbca-ng-connector.labels" . | nindent 4 }}
 spec:
-  replicas: {{ (.Values.global).replicaCount | default .Values.replicaCount }}
+  replicas: {{ ternary .Values.replicaCount (.Values.global).replicaCount (has (.Values.global).replicaCount (list nil "")) }}
   selector:
     matchLabels:
       {{- include "ejbca-ng-connector.selectorLabels" . | nindent 6 }}
