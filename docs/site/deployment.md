@@ -4,93 +4,187 @@ sidebar_position: 2
 
 # Deployment
 
-The connector is one stateless container. It needs no database, so several replicas can run side by
-side.
+The connector runs in Kubernetes as one container without a database. Deploy it with the ILM operator,
+or with Helm if you do not use the operator.
 
-Image: `hub.omnitrustregistry.com/ilm/ejbca-ng-connector`, listening on port 8080, running as uid
-65532 on a read-only root filesystem.
+The examples use the namespace `ilm` and connector version `2.0.0`. Replace them with your namespace
+and the version you install.
 
-## Enrollment password key
+## Before you start
 
-The connector derives the enrollment password of each request for an EJBCA end entity from
-`EJBCA_ENROLLMENT_PASSWORD_KEY` and does not start without it. Create it once as a Secret and keep
-it: every replica needs the same value, and a request waiting for approval in EJBCA is finished
-with a password derived from it.
+- Check the [requirements](overview.md#requirements).
+- Have `kubectl` access to the cluster, and Helm 3.8 or later for the Helm installation.
+- Make sure the cluster can pull from `hub.omnitrustregistry.com` and reach your EJBCA over HTTPS.
+
+## Create the enrollment password key {#enrollment-password-key}
+
+The connector protects the EJBCA end entities it creates with passwords derived from a secret key. It
+does not start without the key. Create it once, as a Kubernetes Secret. If the
+namespace does not exist yet, create it first with `kubectl create namespace ilm`.
 
 ```bash
 kubectl -n ilm create secret generic ejbca-ng-connector-enrollment-password \
   --from-literal=enrollment-password-key="$(openssl rand -base64 32)"
 ```
 
-## With the ILM operator (recommended)
+Back the key up and use the same one when you reinstall the connector. If it changes, requests that
+are waiting for an approval in EJBCA at that time can no longer be finished and have to be submitted
+again.
 
-The ILM operator renders the Deployment, Service and ServiceAccount from one `Connector` resource
-and registers the connector with ILM Core once it runs.
+## Deploy with the ILM operator (recommended)
 
-1. Copy `deploy/operator/ejbca-ng-connector.connector.yaml` from the repository and replace its
-   placeholders: the namespace, the image tag, the enrollment password Secret and the Core API URL.
-2. Apply it and wait for the resource to report `Running`:
+The operator deploys the connector and registers it in ILM. The operator itself must already be
+[installed](https://docs.otilm.com/docs/certificate-key/installation-guide/deployment/deployment-operator/installation).
+
+1. Download the example manifest:
+
+   ```bash
+   curl -fsSLO https://raw.githubusercontent.com/OmniTrustILM/ejbca-ng-connector/main/deploy/operator/ejbca-ng-connector.connector.yaml
+   ```
+
+2. Replace the placeholders in the file:
+
+   | Placeholder | Value |
+   |---|---|
+   | `<NAMESPACE>` | `ilm` |
+   | `<IMAGE_TAG>` | `2.0.0` |
+   | `<ENROLLMENT_PASSWORD_SECRET_NAME>` | `ejbca-ng-connector-enrollment-password` |
+   | `<ILM_CORE_API_URL>` | Address of the ILM Core API with the `/api` path, as the operator reaches it |
+
+3. Apply the file and check that the connector reports `Running`:
 
    ```bash
    kubectl apply -f ejbca-ng-connector.connector.yaml
-   kubectl -n <NAMESPACE> get connector ejbca-ng-connector
+   kubectl -n ilm get connectors.otilm.com ejbca-ng-connector
    ```
 
-3. An administrator approves the registered connector in ILM before an authority can use it.
+4. In ILM, open **Connectors** and approve the connector `EJBCA-NG`.
 
-The operator does not deregister the connector when the resource is deleted; remove the
-registration in ILM by hand.
+All settings of the manifest are described in
+[Connector](https://docs.otilm.com/docs/certificate-key/installation-guide/deployment/deployment-operator/custom-resources/connector).
 
-## With Helm
+If you delete the `Connector` resource later, remove the connector in ILM as well; the operator does
+not do it.
 
-The chart is published to `oci://hub.omnitrustregistry.com/ilm-helm/ejbca-ng-connector`.
+## Deploy with Helm {#with-helm}
 
-```bash
-helm install --namespace ilm --version <CHART_VERSION> \
-  --set enrollmentPasswordKey.existingSecret=ejbca-ng-connector-enrollment-password \
-  ejbca-ng-connector oci://hub.omnitrustregistry.com/ilm-helm/ejbca-ng-connector
-helm test --namespace ilm ejbca-ng-connector
+1. Create the file `values.yaml` and keep it for later upgrades:
+
+   ```yaml
+   enrollmentPasswordKey:
+     existingSecret: ejbca-ng-connector-enrollment-password
+   ```
+
+2. Install the chart:
+
+   ```bash
+   helm install ejbca-ng-connector \
+     oci://hub.omnitrustregistry.com/ilm-helm/ejbca-ng-connector \
+     --namespace ilm --version 2.0.0 -f values.yaml
+   ```
+
+3. Check that the connector runs and answers:
+
+   ```bash
+   kubectl -n ilm rollout status deployment/ejbca-ng-connector
+   helm test --namespace ilm ejbca-ng-connector
+   ```
+
+4. Register the connector in ILM, because the chart does not do it. See
+   [Register connectors](https://docs.otilm.com/docs/certificate-key/quick-start/certificate-management/register-connectors)
+   for the procedure, and use the URL `http://ejbca-ng-connector.ilm.svc.cluster.local:8080` with
+   authentication type none.
+
+Other settings go into the same file. For example, to run two replicas and trust a private CA, add:
+
+```yaml
+replicaCount: 2
+trusted:
+  certificates: |
+    -----BEGIN CERTIFICATE-----
+    ...
+    -----END CERTIFICATE-----
 ```
 
-The chart does not register the connector. Add it in ILM as a connector with the URL of its Service
-and authentication type none, for the release above
-`http://ejbca-ng-connector.ilm.svc.cluster.local:8080`.
+The
+[chart README](https://github.com/OmniTrustILM/ejbca-ng-connector/blob/main/deploy/charts/ejbca-ng-connector/README.md)
+lists every value.
 
-`deploy/charts/ejbca-ng-connector/README.md` in the repository lists every chart value.
+The next step is to [connect EJBCA](integration-guide.md).
 
 ## Configuration reference
 
-The connector reads its configuration from the environment. Empty variables take the default.
+The connector is configured with environment variables. With Helm, set the chart value; with the
+operator, set the variable in the manifest. Only `EJBCA_ENROLLMENT_PASSWORD_KEY` is required.
 
-| Variable | Default | Chart value | Meaning |
+### Connector and EJBCA
+
+| Variable | Default | Chart value | Description |
 |---|---|---|---|
-| `PORT` | `8080` | `service.port` | Port the connector listens on. Keep it equal to the Service port. |
-| `LOG_LEVEL` | `INFO` | `config.logLevel` | `DEBUG`, `INFO`, `WARN` or `ERROR`; another value falls back to `INFO`. |
-| `EJBCA_ENROLLMENT_PASSWORD_KEY` | required | `enrollmentPasswordKey.existingSecret` | Key from which end entity enrollment passwords are derived. Read from a Secret. |
-| `EJBCA_HTTP_TIMEOUT` | `30s` | `config.ejbcaHttpTimeout` | How long one call to EJBCA may run, as a duration with a unit. Keep it below the Core connector response timeout, 35s by default. The connector's HTTP write deadline is five times this value plus 10s, at most 24h, so an issue or renewal still answers when each of its EJBCA calls takes this long. |
-| `EJBCA_SEARCH_PAGE_SIZE` | `100` | `config.ejbcaSearchPageSize` | Certificates per EJBCA search request. EJBCA serves at most its maximum query count (500 by default); a larger value makes the discovery read at that size. |
-| `TRUSTED_CERTIFICATES` | unset | `trusted.certificates` | Additional CA certificates, PEM-encoded and concatenated, trusted for outbound TLS to every EJBCA. Read from a Secret, key `ca.crt`. |
-| `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` | unset | `httpProxy`, `httpsProxy`, `noProxy` | Outbound proxy, honored by the Go HTTP transport. The proxy URL must start with `http://` or `socks5://`: calls to EJBCA through an `https://` proxy are refused, because the proxy would receive the client certificate. |
-| `OTEL_SERVICE_NAME` | `ejbca-ng-connector` | `otel.serviceName` | OpenTelemetry service name of logs and traces. |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | unset | `otel.exporterOtlpEndpoint` | OTLP collector base URL; traces are exported when it or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` is set. |
-| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | unset | `additionalEnv` | Full OTLP URL for traces, used as is. |
-| `OTEL_EXPORTER_OTLP_HEADERS` | unset | `additionalEnv` | Headers for every OTLP export, as comma-separated `key=value` pairs. Read from a Secret you create. |
-| `OTEL_EXPORTER_OTLP_TRACES_HEADERS` | unset | `additionalEnv` | Headers for trace exports only. Read from a Secret you create. |
-| `TRACING_SAMPLING_PROBABILITY` | `1.0` | `tracing.samplingProbability` | Trace sampling ratio from 0 to 1. |
+| `EJBCA_ENROLLMENT_PASSWORD_KEY` | required | `enrollmentPasswordKey.existingSecret` | The [enrollment password key](#enrollment-password-key), read from a Secret. |
+| `TRUSTED_CERTIFICATES` | none | `trusted.certificates` | CA certificates in PEM format, one after another, trusted for connections to every EJBCA. With the operator, read from the key `ca.crt` of a Secret. |
+| `EJBCA_HTTP_TIMEOUT` | `30s` | `config.ejbcaHttpTimeout` | Longest time for one call to EJBCA, for example `20s` or `1m`. Keep it below the time ILM Core waits for a connector, `CONNECTOR_API_CLIENT_RESPONSE_TIMEOUT` (35 seconds by default). |
+| `EJBCA_SEARCH_PAGE_SIZE` | `100` | `config.ejbcaSearchPageSize` | Number of certificates a discovery reads from EJBCA at once. EJBCA limits it to its maximum query count, 500 by default. |
+| `LOG_LEVEL` | `INFO` | `config.logLevel` | `DEBUG`, `INFO`, `WARN` or `ERROR`. |
+| `PORT` | `8080` | `service.port` | Port the connector listens on. It must equal the port of the Service. |
+
+### Proxy
+
+| Variable | Default | Chart value | Description |
+|---|---|---|---|
+| `HTTPS_PROXY`, `HTTP_PROXY` | none | `httpsProxy`, `httpProxy` | Proxy for outgoing connections. The address must start with `http://` or `socks5://`; EJBCA is not called through an `https://` proxy. |
+| `NO_PROXY` | none | `noProxy` | Hosts and domains reached without the proxy, separated by commas. |
+
+### Tracing
+
+Traces are sent only when one of the two endpoints is set.
+
+| Variable | Default | Chart value | Description |
+|---|---|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | none | `otel.exporterOtlpEndpoint` | Address of the OpenTelemetry collector, for example `https://otel-collector.example.com:4318`. |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | none | `additionalEnv` | Full address for traces, used instead of the address above. |
+| `OTEL_EXPORTER_OTLP_HEADERS` | none | `additionalEnv` | Headers for the collector, such as an authorization header, as `key=value` pairs separated by commas. Read them from a Secret. |
+| `OTEL_EXPORTER_OTLP_TRACES_HEADERS` | none | `additionalEnv` | The same, for traces only. |
+| `OTEL_SERVICE_NAME` | `ejbca-ng-connector` | `otel.serviceName` | Name of the connector in logs and traces. |
+| `TRACING_SAMPLING_PROBABILITY` | `1.0` | `tracing.samplingProbability` | Share of requests that are traced, from `0` to `1`. |
+
+## Operation
+
+**Replicas.** You can run several replicas. All of them need the same enrollment password key.
+
+**Changed Secrets.** The pods do not restart when a Secret you created changes. Restart them:
+
+```bash
+kubectl -n ilm rollout restart deployment/ejbca-ng-connector
+```
+
+**Restarts and upgrades.** The pods are replaced one after another. A stopping pod has 30 seconds to
+finish the requests it is working on.
+
+**Container.** The image is `hub.omnitrustregistry.com/ilm/ejbca-ng-connector`. It runs as the non-root
+user 65532 with a read-only root filesystem.
 
 ## Upgrade notes
 
-Version 2.0 does not upgrade a 1.x connector in place: it is a rewrite that keeps no database and
-needs ILM 2.21 or a later 2.x release. Deploy 2.0 next to 1.x, create the authorities, RA profiles and
-discoveries again against it, then remove 1.x.
+### From 2.0 to a later 2.x release
 
-From 2.0 on, the connector keeps no state, so an upgrade needs no migration; the pods are replaced
-by a rolling update. When a pod stops, it finishes the requests it is serving for up to 30
-seconds, then flushes traces for up to 5; the chart and the operator manifest allow 40 seconds.
+Install the new version over the old one. No data has to be migrated.
 
-## What a chart cannot do
+With Helm, use the `values.yaml` of the installation:
 
-- It does not register the connector in ILM; register it by hand, or use the operator.
-- It does not create the enrollment password key Secret.
-- It does not restart the pods when a referenced Secret changes; restart them with
-  `kubectl -n ilm rollout restart deployment/ejbca-ng-connector`.
+```bash
+helm upgrade ejbca-ng-connector \
+  oci://hub.omnitrustregistry.com/ilm-helm/ejbca-ng-connector \
+  --namespace ilm --version <NEW_VERSION> -f values.yaml
+```
+
+With the operator, change the image tag in the manifest and apply it again.
+
+### From 1.x to 2.0
+
+Version 2.0 is a new connector and cannot replace a 1.x connector in place. It needs ILM 2.21 or a later
+2.x release and no longer uses a database.
+
+1. Deploy 2.0 next to the 1.x connector and register it in ILM as a new connector.
+2. Create the authorities, RA profiles and discoveries again with the new connector.
+3. When nothing uses the 1.x connector any more, remove it.
