@@ -59,7 +59,7 @@ jobs:
           owner: OmniTrustILM
 
       - name: Add to project
-        if: github.event.action == 'opened'
+        if: ${{ !cancelled() && github.event.action == 'opened' }}
         uses: OmniTrustILM/.github/.github/actions/auto-add-to-project@issue-automation-v1
         with:
           github-token: ${{ steps.token-narrow.outputs.token }}
