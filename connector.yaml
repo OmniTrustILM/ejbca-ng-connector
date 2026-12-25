@@ -9,7 +9,7 @@ metadata:
   owner: { team: OmniTrustILM/connectors }
   support: official
   keywords: [ejbca, keyfactor, authority, discovery]
-  lifecycle: preview
+  lifecycle: active
   repository: https://github.com/OmniTrustILM/ejbca-ng-connector
 spec:
   capabilities:

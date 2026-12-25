@@ -1,0 +1,27 @@
+name: Connector release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to bring into the catalog"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    uses: OmniTrustILM/.github/.github/workflows/connector-release.yml@main
+    with:
+      catalog: public
+      check-version: 1.1.0
+      tag: ${{ inputs.tag }}
+    secrets:
+      CATALOG_APP_ID: ${{ secrets.CATALOG_APP_ID }}
+      CATALOG_APP_PRIVATE_KEY: ${{ secrets.CATALOG_APP_PRIVATE_KEY }}
+      CONTAINER_REGISTRY_USERNAME: ${{ secrets.CONTAINER_REGISTRY_USERNAME }}
+      CONTAINER_REGISTRY_PASSWORD: ${{ secrets.CONTAINER_REGISTRY_PASSWORD }}
