@@ -65,7 +65,7 @@ Every parameter, with its default, is in [values.yaml](values.yaml).
 | `image.registry` | `hub.omnitrustregistry.com` | Container registry hostname. |
 | `image.repository` | `ilm` | Repository path within the registry. |
 | `image.name` | `ejbca-ng-connector` | Image name. |
-| `image.tag` | `""` | Image tag; empty takes the chart's `appVersion`, or `develop-latest` in a `*-develop` version of the chart. |
+| `image.tag` | `""` | Image tag; empty defers to the chart's own `appVersion`. |
 | `image.digest` | `""` | Image digest; overrides `image.tag` when set. |
 | `image.pullPolicy` | `IfNotPresent` | Image pull policy. |
 | `image.pullSecrets` | `[]` | Names of image pull secrets. |
@@ -90,4 +90,27 @@ Every parameter, with its default, is in [values.yaml](values.yaml).
 | `podSecurityContext` | `{}` | Pod-level `securityContext`. |
 | `terminationGracePeriodSeconds` | `40` | How long Kubernetes waits after asking the pod to stop. The connector finishes the requests it is serving for up to 30 seconds, then flushes traces for up to 5. |
 | `nodeSelector` / `tolerations` / `affinity` | `{}` / `[]` / `{}` | Standard Kubernetes scheduling constraints. |
-| `initContainers` / `additionalVolumes` / `additionalVolumeMounts` / `additionalEnv` | `[]` | Extension points. |
+| `initContainers` | `[]` | Extra init containers. |
+| `sidecarContainers` | `[]` | Extra sidecar containers. |
+| `additionalVolumes` | `[]` | Extra pod volumes. |
+| `additionalVolumeMounts` | `[]` | Extra volume mounts of the connector container. |
+| `additionalPorts` | `[]` | Extra ports of the Service. |
+| `additionalEnv.variables` | `[]` | Extra environment variables of the connector container. A plain list in `additionalEnv` is also accepted. |
+| `additionalEnv.configMaps` | `[]` | Names of ConfigMaps whose keys become environment variables. |
+| `additionalEnv.secrets` | `[]` | Names of Secrets whose keys become environment variables. |
+
+### Global parameters
+
+The parameters under `global` are shared with the other charts of a release. A single value set there overrides the chart's own, and a list is added to the chart's own.
+
+| Parameter | Default value | Description |
+|---|---|---|
+| `global.replicaCount` | `""` | Number of pod replicas. |
+| `global.image.registry` / `global.image.repository` | `""` | Registry and repository path of the images. |
+| `global.image.pullSecrets` | `[]` | Names of image pull secrets. |
+| `global.trusted.certificates` | `""` | PEM bundle of trusted CA certificates. |
+| `global.httpProxy` / `global.httpsProxy` / `global.noProxy` | `""` | Proxy settings for outbound connections. |
+| `global.initContainers` / `global.sidecarContainers` | `[]` | Extra init and sidecar containers. |
+| `global.additionalVolumes` / `global.additionalVolumeMounts` | `[]` | Extra volumes and volume mounts. |
+| `global.additionalPorts` | `[]` | Extra ports of the Service. |
+| `global.additionalEnv.variables` / `global.additionalEnv.configMaps` / `global.additionalEnv.secrets` | `[]` | Extra environment variables, and names of ConfigMaps and Secrets whose keys become environment variables. |

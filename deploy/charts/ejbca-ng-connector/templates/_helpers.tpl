@@ -70,21 +70,21 @@ Name of the Secret holding the operator-supplied TRUSTED_CERTIFICATES bundle.
 
 {{/*
 Resolve an image reference from a {registry, repository, name, tag, digest}
-values block (first list element). Without a tag, a release of the chart
-(second list element) takes its appVersion and a development version, whose
-appVersion is not published yet, takes develop-latest.
+values block (first list element), falling back to the chart's own
+appVersion (second list element) when no tag is set. A registry or repository
+set in global.image (third list element) takes precedence.
 */}}
 {{- define "ejbca-ng-connector.imageRef" -}}
 {{- $image := index . 0 -}}
 {{- $chart := index . 1 -}}
+{{- $global := (index . 2).image | default dict -}}
 {{- $ref := $image.name -}}
-{{- if $image.repository }}{{- $ref = printf "%s/%s" $image.repository $ref }}{{- end }}
-{{- if $image.registry }}{{- $ref = printf "%s/%s" $image.registry $ref }}{{- end }}
+{{- with $global.repository | default $image.repository }}{{- $ref = printf "%s/%s" . $ref }}{{- end }}
+{{- with $global.registry | default $image.registry }}{{- $ref = printf "%s/%s" . $ref }}{{- end }}
 {{- if $image.digest }}
 {{- printf "%s@%s" $ref $image.digest -}}
 {{- else -}}
-{{- $default := ternary "develop-latest" $chart.AppVersion (hasSuffix "-develop" $chart.Version) -}}
-{{- printf "%s:%s" $ref ($image.tag | default $default | toString) -}}
+{{- printf "%s:%s" $ref ($image.tag | default $chart.AppVersion | toString) -}}
 {{- end -}}
 {{- end -}}
 
@@ -92,68 +92,106 @@ appVersion is not published yet, takes develop-latest.
 Return the connector image reference.
 */}}
 {{- define "ejbca-ng-connector.image" -}}
-{{- include "ejbca-ng-connector.imageRef" (list .Values.image .Chart) -}}
+{{- include "ejbca-ng-connector.imageRef" (list .Values.image .Chart (.Values.global | default dict)) -}}
 {{- end -}}
 
 {{/*
 Return the helm-test hook's curl image reference.
 */}}
 {{- define "ejbca-ng-connector.curl.image" -}}
-{{- include "ejbca-ng-connector.imageRef" (list .Values.curl.image .Chart) -}}
+{{- include "ejbca-ng-connector.imageRef" (list .Values.curl.image .Chart (.Values.global | default dict)) -}}
 {{- end -}}
 
 {{/*
 Return the connector image's imagePullSecrets list, if any.
 */}}
 {{- define "ejbca-ng-connector.imagePullSecrets" -}}
-{{- include "ilm-lib.images.pullSecrets" (dict "images" (list .Values.image) "global" .Values.global) -}}
+{{- include "chart-lib.images.pullSecrets" (dict "images" (list .Values.image) "global" .Values.global) -}}
 {{- end -}}
 
 {{/*
 Return the helm-test hook's curl image's imagePullSecrets list, if any.
 */}}
 {{- define "ejbca-ng-connector.curl.imagePullSecrets" -}}
-{{- include "ilm-lib.images.pullSecrets" (dict "images" (list .Values.curl.image) "global" .Values.global) -}}
+{{- include "chart-lib.images.pullSecrets" (dict "images" (list .Values.curl.image) "global" .Values.global) -}}
 {{- end -}}
 
 {{/*
 Render the container's command, evaluating any template expressions it contains.
 */}}
 {{- define "ejbca-ng-connector.image.command" -}}
-{{- include "ilm-lib.tplvalues.render" (dict "value" .Values.image.command "context" $) }}
+{{- include "chart-lib.tplvalues.render" (dict "value" .Values.image.command "context" $) }}
 {{- end -}}
 
 {{/*
 Render the container's args, evaluating any template expressions they contain.
 */}}
 {{- define "ejbca-ng-connector.image.args" -}}
-{{- include "ilm-lib.tplvalues.render" (dict "value" .Values.image.args "context" $) }}
+{{- include "chart-lib.tplvalues.render" (dict "value" .Values.image.args "context" $) }}
 {{- end -}}
 
 {{/*
 Render extra init containers, if any.
 */}}
 {{- define "ejbca-ng-connector.customization.initContainers" -}}
-{{- include "ilm-lib.customizations.render.yaml" (dict "parts" (list .Values.initContainers) "context" $) -}}
+{{- include "chart-lib.customizations.render.yaml" (dict "parts" (list (.Values.global).initContainers .Values.initContainers) "context" $) -}}
 {{- end -}}
 
 {{/*
 Render extra volumes, if any.
 */}}
 {{- define "ejbca-ng-connector.customization.volumes" -}}
-{{- include "ilm-lib.customizations.render.yaml" (dict "parts" (list .Values.additionalVolumes) "context" $) -}}
+{{- include "chart-lib.customizations.render.yaml" (dict "parts" (list (.Values.global).additionalVolumes .Values.additionalVolumes) "context" $) -}}
 {{- end -}}
 
 {{/*
 Render extra volume mounts, if any.
 */}}
 {{- define "ejbca-ng-connector.customization.volumeMounts" -}}
-{{- include "ilm-lib.customizations.render.yaml" (dict "parts" (list .Values.additionalVolumeMounts) "context" $) -}}
+{{- include "chart-lib.customizations.render.yaml" (dict "parts" (list (.Values.global).additionalVolumeMounts .Values.additionalVolumeMounts) "context" $) -}}
 {{- end -}}
 
 {{/*
 Render extra environment variables, if any.
 */}}
 {{- define "ejbca-ng-connector.customization.env" -}}
-{{- include "ilm-lib.customizations.render.yaml" (dict "parts" (list .Values.additionalEnv) "context" $) -}}
+{{- $parts := list -}}
+{{- range list (.Values.global).additionalEnv .Values.additionalEnv -}}
+{{- if kindIs "map" . }}{{- $parts = append $parts .variables }}{{- else }}{{- $parts = append $parts . }}{{- end -}}
+{{- end -}}
+{{- include "chart-lib.customizations.render.yaml" (dict "parts" $parts "context" $) -}}
+{{- end -}}
+
+{{/*
+Render environment variables from ConfigMaps and Secrets, if any.
+*/}}
+{{- define "ejbca-ng-connector.customization.envFrom" -}}
+{{- $configMaps := list -}}
+{{- $secrets := list -}}
+{{- range list (.Values.global).additionalEnv .Values.additionalEnv -}}
+{{- if kindIs "map" . }}{{- $configMaps = append $configMaps .configMaps }}{{- $secrets = append $secrets .secrets }}{{- end -}}
+{{- end -}}
+{{- include "chart-lib.customizations.render.configMapEnv" (dict "parts" $configMaps "context" $) }}
+{{- include "chart-lib.customizations.render.secretEnv" (dict "parts" $secrets "context" $) }}
+{{- end -}}
+
+{{/*
+Render sidecar containers, if any.
+*/}}
+{{- define "ejbca-ng-connector.customization.sidecarContainers" -}}
+{{- include "chart-lib.customizations.render.yaml" (dict "parts" (list (.Values.global).sidecarContainers .Values.sidecarContainers) "context" $) -}}
+{{- end -}}
+
+{{/*
+Render additional Service ports, if any.
+*/}}
+{{- define "ejbca-ng-connector.customization.ports" -}}
+{{- include "chart-lib.customizations.render.yaml" (dict "parts" (list (.Values.global).additionalPorts .Values.additionalPorts) "context" $) -}}
+{{- end -}}
+
+{{/*
+PEM bundle of trusted certificates; the global one takes precedence.
+*/}}
+{{- define "ejbca-ng-connector.trustedCertificates" -}}
+{{- ((.Values.global).trusted).certificates | default .Values.trusted.certificates | default "" -}}
 {{- end -}}

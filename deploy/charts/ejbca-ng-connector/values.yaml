@@ -5,15 +5,37 @@
 nameOverride: ""
 fullnameOverride: ""
 
+# Global parameters, shared with the other charts of a release. A single value set
+# here overrides the chart's own; a list is added to the chart's own.
+global:
+  replicaCount: ""
+  image:
+    registry: ""
+    repository: ""
+    # Array of image pull secret names.
+    pullSecrets: []
+  trusted:
+    certificates: ""
+  httpProxy: ""
+  httpsProxy: ""
+  noProxy: ""
+  initContainers: []
+  sidecarContainers: []
+  additionalVolumes: []
+  additionalVolumeMounts: []
+  additionalPorts: []
+  additionalEnv:
+    variables: []
+    configMaps: []
+    secrets: []
+
 replicaCount: 1
 
 image:
   registry: hub.omnitrustregistry.com
   repository: ilm
   name: ejbca-ng-connector
-  # Empty takes the chart's own appVersion, or develop-latest in a development
-  # version of the chart (*-develop). develop-latest moves with every build: set
-  # a develop-<commit> tag to pin one, or pullPolicy Always to follow it.
+  # Empty defers to the chart's own appVersion; set explicitly to pin a real build.
   tag: ""
   # Digest to deploy instead of tag, when set.
   digest: ""
@@ -207,6 +229,15 @@ affinity: {}
 
 # Extension points, all empty (no-op) by default.
 initContainers: []
+sidecarContainers: []
 additionalVolumes: []
 additionalVolumeMounts: []
-additionalEnv: []
+# Extra ports of the Service.
+additionalPorts: []
+# A plain list is also accepted, and read as variables.
+additionalEnv:
+  # Environment variables.
+  variables: []
+  # Names of ConfigMaps and Secrets whose keys become environment variables.
+  configMaps: []
+  secrets: []
