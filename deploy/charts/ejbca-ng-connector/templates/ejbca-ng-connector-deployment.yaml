@@ -2,6 +2,8 @@
 {{- $additionalVolumes := (include "ejbca-ng-connector.customization.volumes" $) }}
 {{- $additionalVolumeMounts := (include "ejbca-ng-connector.customization.volumeMounts" $) }}
 {{- $additionalEnv := (include "ejbca-ng-connector.customization.env" $) }}
+{{- $additionalEnvFrom := (include "ejbca-ng-connector.customization.envFrom" $) }}
+{{- $additionalSidecarContainers := (include "ejbca-ng-connector.customization.sidecarContainers" $) }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -9,7 +11,7 @@ metadata:
   labels:
     {{- include "ejbca-ng-connector.labels" . | nindent 4 }}
 spec:
-  replicas: {{ .Values.replicaCount }}
+  replicas: {{ (.Values.global).replicaCount | default .Values.replicaCount }}
   selector:
     matchLabels:
       {{- include "ejbca-ng-connector.selectorLabels" . | nindent 6 }}
@@ -80,7 +82,7 @@ spec:
             - name: EJBCA_SEARCH_PAGE_SIZE
               value: {{ .Values.config.ejbcaSearchPageSize | quote }}
             {{- end }}
-            {{- if .Values.trusted.certificates }}
+            {{- if include "ejbca-ng-connector.trustedCertificates" . }}
             - name: TRUSTED_CERTIFICATES
               valueFrom:
                 secretKeyRef:
@@ -97,25 +99,30 @@ spec:
             - name: TRACING_SAMPLING_PROBABILITY
               value: {{ .Values.tracing.samplingProbability | quote }}
             {{- end }}
-            {{- if .Values.httpProxy }}
+            {{- with (.Values.global).httpProxy | default .Values.httpProxy }}
             - name: HTTP_PROXY
-              value: {{ .Values.httpProxy | quote }}
+              value: {{ . | quote }}
             {{- end }}
-            {{- if .Values.httpsProxy }}
+            {{- with (.Values.global).httpsProxy | default .Values.httpsProxy }}
             - name: HTTPS_PROXY
-              value: {{ .Values.httpsProxy | quote }}
+              value: {{ . | quote }}
             {{- end }}
-            {{- if .Values.noProxy }}
+            {{- with (.Values.global).noProxy | default .Values.noProxy }}
             - name: NO_PROXY
-              value: {{ .Values.noProxy | quote }}
+              value: {{ . | quote }}
             {{- end }}
             {{- if $additionalEnv }}
             {{- $additionalEnv | nindent 12 }}
             {{- end }}
-          {{- if .Values.secret.data }}
+          {{- if or .Values.secret.data $additionalEnvFrom }}
           envFrom:
+            {{- if .Values.secret.data }}
             - secretRef:
                 name: {{ include "ejbca-ng-connector.fullname" . }}-secret
+            {{- end }}
+            {{- if $additionalEnvFrom }}
+            {{- $additionalEnvFrom | trim | nindent 12 }}
+            {{- end }}
           {{- end }}
           ports:
             - name: http
@@ -180,6 +187,9 @@ spec:
             {{- if $additionalVolumeMounts }}
             {{- $additionalVolumeMounts | nindent 12 }}
             {{- end }}
+        {{- if $additionalSidecarContainers }}
+        {{- $additionalSidecarContainers | nindent 8 }}
+        {{- end }}
       volumes:
         - name: tmp
           emptyDir:
