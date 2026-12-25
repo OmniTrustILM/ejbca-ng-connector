@@ -8,7 +8,7 @@ icon: https://github.com/OmniTrustILM.png
 dependencies:
   - name: chart-lib
     repository: oci://hub.omnitrustregistry.com/ilm-helm
-    version: 2.0.0
+    version: 2.1.0
 name: ejbca-ng-connector
 keywords:
   - ilm
