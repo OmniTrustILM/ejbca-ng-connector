@@ -6,7 +6,7 @@ name: Connector conformance
 #
 # The mode and version pins below are owned by the org template and change for
 # all enrolled repositories through the sync; a repository does not edit them.
-# report mode lists findings in the job summary and never fails on them.
+# enforce mode lists findings in the job summary and fails when one is an error.
 
 on:
   pull_request:
@@ -23,4 +23,4 @@ jobs:
     with:
       rules-version: "1.0.0"
       check-version: "1.0.0"
-      mode: report
+      mode: enforce
