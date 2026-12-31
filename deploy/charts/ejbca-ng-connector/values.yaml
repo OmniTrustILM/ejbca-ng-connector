@@ -31,6 +31,11 @@ global:
 
 replicaCount: 1
 
+# Update strategy of the Deployment. Empty keeps the default of Kubernetes, a rolling update.
+# type: Recreate
+# Helm 4 cannot change an installed release to Recreate, unless the upgrade runs with --server-side=false.
+strategy: {}
+
 image:
   registry: hub.omnitrustregistry.com
   repository: ilm
@@ -98,9 +103,8 @@ image:
     #   memory: 256Mi
     #   ephemeral-storage: 256Mi
 
-# The curl image used only by the helm-test connection-check hook
-# (templates/tests/test-connection.yaml); never runs as part of the
-# connector deployment itself.
+# The curl image used only by the pod that helm test starts and by the
+# registration Job; never runs as part of the connector deployment itself.
 curl:
   image:
     registry: hub.omnitrustregistry.com
@@ -110,7 +114,7 @@ curl:
     digest: ""
     pullPolicy: IfNotPresent
     pullSecrets: []
-    # The connection-check hook runs a single curl invocation and exits;
+    # Both hooks run a few curl calls and exit;
     # these limits and requests are a generous safety net, not a sizing
     # estimate. Requests are set at or below the matching limit.
     resources:
@@ -173,10 +177,15 @@ tracing:
 # TRUSTED_CERTIFICATES: additional CA certificates (PEM, concatenated),
 # trusted for every outbound TLS connection to EJBCA, in addition to the
 # trusted certificates of each authority. Rendered into its own Secret
-# (trusted-certificates-secret.yaml) and read from there; never stored
-# inline anywhere else. Empty by default.
+# and read from there; never stored inline anywhere else. Empty by default.
 trusted:
   certificates: ""
+  # Existing Secret with the CA certificates, used instead of
+  # trusted.certificates and global.trusted.certificates.
+  existingSecret:
+    name: ""
+    # Empty selects ca.crt.
+    key: ""
 
 # Go's net/http transport honors these automatically for outbound calls.
 # internal/config does not read them itself, but the deployment must still
@@ -200,6 +209,10 @@ serviceAccount:
   # name is generated using the fullname template.
   name: ""
 
+# Labels and annotations for every object of the chart and for the pod.
+commonLabels: {}
+commonAnnotations: {}
+
 podLabels: {}
 
 podAnnotations: {}
@@ -220,6 +233,39 @@ volumes:
     sizeLimit: "16Mi"
     # Set to "Memory" to back it with tmpfs instead of node storage.
     medium: ""
+
+networkPolicy:
+  enabled: false
+  # Sources that are always admitted. Empty admits all pods in the namespace of the release.
+  ingress: []
+  # Further sources, as NetworkPolicy peers.
+  # - namespaceSelector:
+  #     matchLabels:
+  #       kubernetes.io/metadata.name: monitoring
+  ingressFrom: []
+  # List of egress rules. null leaves outbound traffic unrestricted, and an empty list blocks all of it.
+  egress: null
+
+podDisruptionBudget:
+  enabled: false
+  # Set one of the two. minAvailable wins, and without both it is 1.
+  minAvailable: ""
+  maxUnavailable: ""
+
+metrics:
+  enabled: false
+  path: /v1/metrics
+  # Needs the Prometheus Operator, and metrics.enabled.
+  serviceMonitor:
+    enabled: false
+    # Empty keeps the interval of Prometheus.
+    interval: ""
+    labels: {}
+
+# Registers the connector in the platform after an install and an upgrade.
+# platformUrl: http://core-service.ilm.svc.cluster.local:8080/api
+# name: EJBCA-NG
+registration: {}
 
 nodeSelector: {}
 

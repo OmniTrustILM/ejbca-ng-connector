@@ -68,6 +68,9 @@ not do it.
 
 ## Deploy with Helm {#with-helm}
 
+Replace `<CHART_VERSION>` with a chart version released after 2.0.0. The chart 2.0.0 ignores the values
+`networkPolicy` and `registration` without a message.
+
 1. Create the file `values.yaml` and keep it for later upgrades:
 
    ```yaml
@@ -75,22 +78,24 @@ not do it.
      existingSecret: ejbca-ng-connector-enrollment-password
    ```
 
-2. Install the chart:
+2. [Restrict the network access](#restrict-the-network-access) in the same file.
+
+3. Install the chart:
 
    ```bash
    helm install ejbca-ng-connector \
      oci://hub.omnitrustregistry.com/ilm-helm/ejbca-ng-connector \
-     --namespace ilm --version 2.0.0 -f values.yaml
+     --namespace ilm --version <CHART_VERSION> -f values.yaml
    ```
 
-3. Check that the connector runs and answers:
+4. Check that the connector runs and answers:
 
    ```bash
    kubectl -n ilm rollout status deployment/ejbca-ng-connector
    helm test --namespace ilm ejbca-ng-connector
    ```
 
-4. Register the connector in ILM, because the chart does not do it. See
+5. Register the connector in ILM, or let the [chart register it](#register-the-connector-with-the-chart). See
    [Register connectors](https://docs.otilm.com/docs/certificate-key/quick-start/certificate-management/register-connectors)
    for the procedure, and use the URL `http://ejbca-ng-connector.ilm.svc.cluster.local:8080` with
    authentication type none.
@@ -110,6 +115,70 @@ The
 [chart README](https://github.com/OmniTrustILM/ejbca-ng-connector/blob/main/deploy/charts/ejbca-ng-connector/README.md)
 lists every value.
 
+### Restrict the network access
+
+The connector does not authenticate its callers, so admit only ILM Core. The network plugin of the
+cluster must enforce NetworkPolicies. Add this to `values.yaml`. The example fits a platform that its Helm
+chart installed in the same namespace:
+
+```yaml
+networkPolicy:
+  enabled: true
+  ingress:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: platform-core
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/component: test-connection
+```
+
+The second entry admits the pod that `helm test` starts. If you leave out `ingress`, the policy admits all
+pods in the namespace.
+
+If the operator installed the platform, the label of ILM Core is `app.kubernetes.io/name: core`. Check the
+labels of your Core pods with `kubectl -n ilm get pods --show-labels`.
+
+If ILM Core or Prometheus runs in another namespace, name the namespace and the pods in one entry. An entry
+with only a `namespaceSelector` admits every pod of that namespace:
+
+```yaml
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: <NAMESPACE>
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: platform-core
+```
+
+### Register the connector with the chart
+
+The chart can register the connector after each installation and upgrade, unless the number of replicas is
+0. Add this to `values.yaml`:
+
+```yaml
+registration:
+  platformUrl: http://core-service.ilm.svc.cluster.local:8080/api
+  name: EJBCA-NG
+```
+
+`platformUrl` is the address of ILM Core with `/api` at the end. If the operator installed the platform, use
+the service `core` instead of `core-service`.
+
+1. Install the chart, or run `helm upgrade` with the same options.
+2. Check the result. A failed registration does not make the upgrade fail, but Helm waits up to three minutes
+   while the chart tries again:
+
+   ```bash
+   kubectl -n ilm logs job/ejbca-ng-connector-register
+   ```
+
+   The log is available for one hour. It says `Registered` or `Not registered`, with the reason below.
+   `Already registered` means that ILM already has a connector with this name or URL.
+3. In ILM, open **Connectors** and approve the connector.
+
+A later change of the name or of the URL does not change a connector that is already registered.
+
 The next step is to [connect EJBCA](integration-guide.md).
 
 ## Configuration reference
@@ -122,7 +191,7 @@ operator, set the variable in the manifest. Only `EJBCA_ENROLLMENT_PASSWORD_KEY`
 | Variable | Default | Chart value | Description |
 |---|---|---|---|
 | `EJBCA_ENROLLMENT_PASSWORD_KEY` | required | `enrollmentPasswordKey.existingSecret` | The [enrollment password key](#enrollment-password-key), read from a Secret. |
-| `TRUSTED_CERTIFICATES` | none | `trusted.certificates` | CA certificates in PEM format, one after another, trusted for connections to every EJBCA. With the operator, read from the key `ca.crt` of a Secret. |
+| `TRUSTED_CERTIFICATES` | none | `trusted.certificates` or `trusted.existingSecret` | CA certificates in PEM format, one after another, trusted for connections to every EJBCA. `trusted.existingSecret` takes the `name` and `key` of a Secret you created; it cannot be the Secret `ejbca-ng-connector-trusted-certificates` of the chart. With the operator, read from the key `ca.crt` of a Secret. |
 | `EJBCA_HTTP_TIMEOUT` | `30s` | `config.ejbcaHttpTimeout` | Longest time for one call to EJBCA, for example `20s` or `1m`. Keep it below the time ILM Core waits for a connector, `CONNECTOR_API_CLIENT_RESPONSE_TIMEOUT` (35 seconds by default). |
 | `EJBCA_SEARCH_PAGE_SIZE` | `100` | `config.ejbcaSearchPageSize` | Number of certificates a discovery reads from EJBCA at once. EJBCA limits it to its maximum query count, 500 by default. |
 | `LOG_LEVEL` | `INFO` | `config.logLevel` | `DEBUG`, `INFO`, `WARN` or `ERROR`. |
@@ -152,7 +221,8 @@ Traces are sent only when one of the two endpoints is set.
 
 **Replicas.** You can run several replicas. All of them need the same enrollment password key.
 
-**Changed Secrets.** The pods do not restart when a Secret you created changes. Restart them:
+**Changed Secrets.** The pods do not restart when a Secret you created changes. They restart when you change
+`trusted.certificates` or `secret.data` in the values and upgrade. Restart them yourself with:
 
 ```bash
 kubectl -n ilm rollout restart deployment/ejbca-ng-connector
@@ -177,6 +247,11 @@ helm upgrade ejbca-ng-connector \
   oci://hub.omnitrustregistry.com/ilm-helm/ejbca-ng-connector \
   --namespace ilm --version <NEW_VERSION> -f values.yaml
 ```
+
+If the values name the same pull secret in `global.image.pullSecrets` and in `image.pullSecrets`, the first
+upgrade from the chart 2.0.0 can remove it from the Deployment. The
+[library chart](https://github.com/OmniTrustILM/helm-common#upgrade-from-210-or-older)
+describes how to keep it.
 
 With the operator, change the image tag in the manifest and apply it again.
 
