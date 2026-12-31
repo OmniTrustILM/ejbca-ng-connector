@@ -9,11 +9,13 @@ on:
       - '*'
   workflow_dispatch:
 
-# One publisher at a time per ref; runs on different refs do not replace each other, so a
+# One publisher at a time per ref, and every push waits its turn: each run publishes only
+# the charts its own push changed. Runs on different refs do not replace each other, so a
 # release tag is not dropped by a later push to main.
 concurrency:
   group: publish-chart-${{ github.ref }}
   cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: read
