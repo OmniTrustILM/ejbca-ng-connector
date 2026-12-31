@@ -43,6 +43,9 @@ helm install --namespace ilm --version <CHART_VERSION> -f values.yaml ejbca-ng-c
 helm upgrade --namespace ilm --version <CHART_VERSION> -f values.yaml ejbca-ng-connector oci://hub.omnitrustregistry.com/ilm-helm/ejbca-ng-connector
 ```
 
+> **Note**
+> If the same pull secret is in `global.image.pullSecrets` and in `image.pullSecrets`, the first upgrade from version 2.0.0 can remove it from the Deployment. See [Upgrade from 2.1.0 or older](https://github.com/OmniTrustILM/helm-common#upgrade-from-210-or-older).
+
 ### Uninstall
 
 ```bash

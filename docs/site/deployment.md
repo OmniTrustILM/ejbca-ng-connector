@@ -68,8 +68,8 @@ not do it.
 
 ## Deploy with Helm {#with-helm}
 
-The values `networkPolicy` and `registration` need a chart released after 2.0.0. The chart 2.0.0 ignores
-them without a message.
+Replace `<CHART_VERSION>` with a chart version released after 2.0.0. The chart 2.0.0 ignores the values
+`networkPolicy` and `registration` without a message.
 
 1. Create the file `values.yaml` and keep it for later upgrades:
 
@@ -85,7 +85,7 @@ them without a message.
    ```bash
    helm install ejbca-ng-connector \
      oci://hub.omnitrustregistry.com/ilm-helm/ejbca-ng-connector \
-     --namespace ilm --version 2.0.0 -f values.yaml
+     --namespace ilm --version <CHART_VERSION> -f values.yaml
    ```
 
 4. Check that the connector runs and answers:
@@ -247,6 +247,11 @@ helm upgrade ejbca-ng-connector \
   oci://hub.omnitrustregistry.com/ilm-helm/ejbca-ng-connector \
   --namespace ilm --version <NEW_VERSION> -f values.yaml
 ```
+
+If the values name the same pull secret in `global.image.pullSecrets` and in `image.pullSecrets`, the first
+upgrade from the chart 2.0.0 can remove it from the Deployment. The
+[library chart](https://github.com/OmniTrustILM/helm-common#upgrade-from-210-or-older)
+describes how to keep it.
 
 With the operator, change the image tag in the manifest and apply it again.
 
