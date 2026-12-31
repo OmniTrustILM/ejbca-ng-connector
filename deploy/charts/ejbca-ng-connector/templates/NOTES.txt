@@ -5,7 +5,7 @@ APP VERSION: {{ .Chart.AppVersion }}
 ** Please be patient while the chart is being deployed **
 
 ejbca-ng-connector is reachable inside the cluster at:
-  {{ include "ejbca-ng-connector.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.port }}
+  {{ include "chart-lib.connector.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.port }}
 
 Health:  /v2/health, /v2/health/readiness, /v2/health/liveness
 Metrics: /v1/metrics
